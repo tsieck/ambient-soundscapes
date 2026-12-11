@@ -1,0 +1,106 @@
+.synth-panel {
+  --synth-gap: clamp(20px, 2.3vw, 32px);
+  background: var(--panel);
+  backdrop-filter: blur(28px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 0 var(--synth-gap);
+}
+
+.synth-heading, .synth-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.synth-heading {
+  padding: 18px 0;
+}
+
+.synth-heading h2, .synth-section h3 {
+  font-family: var(--serif);
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: -.025em;
+}
+
+.synth-heading h2 { font-size: 34px; }
+.synth-heading span {
+  margin-left: auto;
+  font-size: 11px;
+  letter-spacing: .12em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.synth-section, .synth-controls {
+  display: grid;
+  gap: 20px var(--synth-gap);
+}
+
+.synth-section {
+  padding: 24px 0;
+  grid-template-columns: 14% 1fr;
+  border-top: 1px solid var(--line);
+}
+
+.synth-section h3 { font-size: 23px; }
+.synth-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.synth-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.synth-label output {
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.synth-controls input {
+  display: block;
+  margin: 5px 0;
+  width: 100%;
+}
+
+.synth-controls p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.synth-note {
+  grid-column: span 2;
+  align-self: center;
+  border-left: 1px solid var(--line);
+  padding-left: var(--synth-gap);
+}
+
+@media (max-width: 1023px) {
+  .synth-section { grid-template-columns: 1fr; gap: 14px; }
+}
+
+@media (max-width: 820px) {
+  .synth-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .synth-note { border: none; padding: 0; }
+}
+
+@media (min-width: 641px) {
+  .synth-pulse { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .synth-heading h2 { font-size: 27px; }
+  .synth-heading span { font-size: 10px; letter-spacing: .06em; }
+  .synth-pulse { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .synth-heading { flex-wrap: wrap; }
+  .synth-controls { grid-template-columns: 1fr; }
+  .synth-note { grid-column: auto; }
+  .synth-controls input { height: 34px; }
+}

@@ -25,14 +25,16 @@ and keeps the deeper controls within reach.
 ## Start listening
 
 1. Open [Stillroom](https://tsieck.github.io/ambient-soundscapes/) and choose a
-   preset from the **15 presets** selector above its name.
-2. Select **Begin listening**. Playback starts only after your interaction.
+   preset from the **15 presets** selector above its name. The arrows on either
+   side of the title step through the presets.
+2. Select **Play** between the two waves. Playback starts only after your
+   interaction. The waves respond to the sound as the composition unfolds.
 3. Adjust **Warmth**, **Darkness**, **Movement**, and **Rain**. Give each sound
    time to develop: its phrases and color changes unfold over different timescales.
 4. Try **New variation** to explore another composition within that preset.
    **Previous variation** returns to a recent discovery.
-5. Open the synth for the layer mixer, harmony, space, rhythm, and headphone
-   controls. Choose **Save this place** when you find a combination you like.
+5. Open **Synth** for the layer mixer, harmony, space, rhythm, and headphone
+   controls. Choose **Save place** when you find a combination you like.
 
 **Tape afternoon** is a useful starting point for warm, articulated listening;
 **Open horizon** emphasizes spacious harmony. For a more buoyant combination,
@@ -48,9 +50,11 @@ piano-like keys tracing small melodies against a warm backdrop. **Daydream**
 answers with rounded bell notes, gently wavering pads, and lilting figures.
 
 Choose **Rainy city** or **Faded afternoon** independently of the synth preset.
-**Just listen** hides the controls; **Show controls** or **Escape** brings them
-back. The spacebar toggles playback when you are outside a dialog or interactive
-control. Sliders, preset choices, and dialogs are keyboard accessible.
+**Just listen** hides the mixer and leaves a small player. During playback,
+the remaining controls fade away after a few seconds. Move the pointer, tap
+the landscape or press Tab to reveal them. Choose **Show controls** or press
+Escape to return to the mixer. Space toggles playback outside dialogs and
+interactive controls. The weather and waveform respect reduced motion.
 
 ## Fifteen sound palettes
 
@@ -262,7 +266,7 @@ and listening criteria:
 | [Spatial depth](docs/spatial-depth-research.md) | Early reflections, frequency-dependent decay, and the room implementation. |
 | [Cinematic presets](docs/cinematic-presets-research.md) | Expressive synth brass, spacious electronic orchestration, and three complementary palettes. |
 | [Whimsical presets](docs/whimsical-presets-research.md) | Intimate keys, rounded bells, and small melodic figures with room to breathe. |
-| [Background artwork](docs/background-art.md) | The generated photographic-style landscapes, their source prompts, and local asset paths. |
+| [Background artwork](docs/background-art.md) | Illustrated landscapes, composition notes and local asset paths. |
 
 The landscapes are generated scenes, with interface animation layered over local
 JPEG assets. They depict imagined places rather than documented locations.
@@ -315,6 +319,8 @@ site into `dist/`; `npm run preview` serves that production build locally.
 | Path | Responsibility |
 | --- | --- |
 | [src/App.tsx](src/App.tsx) | Listening interface, live settings, variations, and saved-place dialogs. |
+| [src/Mixer.tsx](src/Mixer.tsx), [src/SynthPanel.tsx](src/SynthPanel.tsx) | Main mixer and detailed synth controls. |
+| [src/Waveform.tsx](src/Waveform.tsx) | Spectrum-responsive animation around the play button. |
 | [src/audio.ts](src/audio.ts) | Synthesis, generative score, phrase checkpoints, mixing, and playback lifecycle. |
 | [src/rhythm.ts](src/rhythm.ts) | Pulse patterns, beat scheduling, and the separate headphone-tone pair. |
 | [src/room.ts](src/room.ts) | Deterministic stereo room response. |
@@ -328,7 +334,7 @@ site into `dist/`; `npm run preview` serves that production build locally.
 | [scripts/render-auditions.mjs](scripts/render-auditions.mjs) | Optional offline before-and-after listening tool. |
 | [.github/workflows/pages.yml](.github/workflows/pages.yml) | Manual test, build, and GitHub Pages release workflow. |
 
-Built with React, TypeScript, Vite, Tailwind CSS, Phosphor icons, and DM Sans.
+Built with React, TypeScript, Vite, Tailwind CSS, Phosphor icons, DM Sans and Newsreader.
 The audio engine uses the browser's native Web Audio API.
 
 ### Verification

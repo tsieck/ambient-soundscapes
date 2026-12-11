@@ -390,7 +390,7 @@ test('Space toggles listening and Escape exits focus view from its focused butto
   await expect(page.getByRole('button', { name: 'Just listen', exact: true })).toBeFocused();
 });
 
-test('both photographic backgrounds decode and stay fixed behind the scrolling controls', async ({ page }) => {
+test('both illustrated backgrounds decode and stay fixed behind the scrolling controls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const scene = page.locator('.atmosphere-scene');
@@ -448,3 +448,37 @@ for (const width of [320, 390, 768]) {
     await expect(page.getByRole('heading', { name: 'Daydream', exact: true })).toBeVisible();
   });
 }
+
+test('preset arrows wrap, keep listening settings, and let you undo a change', async ({ page }) => {
+  await observeAudio(page);
+  await page.goto('/');
+  await page.getByLabel('Rain', { exact: true }).press('End');
+  await page.getByLabel('Master volume').press('Home');
+  const original = await currentPlace(page);
+  await page.getByRole('button', { name: 'Previous preset' }).click();
+  await expect(page.getByRole('heading', { name: 'Daydream' })).toBeVisible();
+  expect((await currentPlace(page)).settings).toMatchObject({ volume: 0, rain: 1 });
+  await page.getByRole('button', { name: 'Next preset' }).click();
+  await expect(page.getByRole('heading', { name: 'Velvet room' })).toBeVisible();
+  await page.getByRole('button', { name: 'Previous variation' }).click();
+  await page.getByRole('button', { name: 'Previous variation' }).click();
+  expect(await currentPlace(page)).toEqual(original);
+  expect(await page.evaluate(() => (window as unknown as AudioProbe).__contexts.length)).toBe(0);
+});
+
+test('Just listen hides controls only during playback and reveals them on pointer movement', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const focus = page.getByRole('button', { name: 'Just listen' });
+  await focus.click();
+  const shell = page.locator('.app-shell');
+  await expect(shell).toHaveCSS('opacity', '1');
+  await page.getByRole('button', { name: 'Play soundscape' }).click();
+  await expect(page.getByRole('button', { name: 'Pause soundscape' })).toBeEnabled();
+  await expect(shell).toHaveCSS('opacity', '0');
+  await page.mouse.move(100, 100);
+  await expect(shell).toHaveCSS('opacity', '1');
+  await page.getByRole('button', { name: 'Show controls' }).click();
+  await expect(focus).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Pause soundscape' })).toBeEnabled();
+});

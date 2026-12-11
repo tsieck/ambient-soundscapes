@@ -1,40 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import {
-  ArrowsInSimple, ArrowsOutSimple, ArrowCounterClockwise, ArrowUpRight,
-  BookmarkSimple, CaretDown, Check, DiceFive, Pause, Play, Plus, SlidersHorizontal, SpeakerHigh, SpeakerSlash, Trash, X,
+  ArrowCounterClockwise, BookmarkSimple, CaretDown, CaretLeft, CaretRight, Check, CornersIn,
+  CornersOut, BookmarksSimple, Pause, Play, Plus, Shuffle, SpeakerHigh, SpeakerSlash, SquaresFour, Trash, X,
 } from '@phosphor-icons/react';
 import { AmbientEngine } from './audio';
 import type { AtmosphereId, SoundIdentity, SoundSettings } from './audio';
 import AtmosphereScene from './AtmosphereScene';
-import { atmospheres, headphoneControls, layerControls, pulseControls, soundControls, synthControls } from './presets';
-import { beatRateToHz, tempoToBpm } from './rhythm';
+import Mixer from './Mixer';
+import SynthPanel from './SynthPanel';
+import Waveform from './Waveform';
+import { atmospheres } from './presets';
 import { generateVariation, SOUND_PRESETS } from './sound-presets';
 import type { SoundPresetId } from './sound-presets';
 import { loadCurrent, loadSaved, saveCurrent, savePlaces, SAVED_KEY } from './storage';
 import type { CurrentPlace, Place } from './storage';
 
 const dialogOpeners = new WeakMap<HTMLDialogElement, HTMLElement | null>();
-
-function RhythmControl({ control, value, onChange }: {
-  control: (typeof pulseControls)[number] | (typeof headphoneControls)[number];
-  value: number;
-  onChange: (key: keyof SoundSettings, value: number) => void;
-}) {
-  const display = control.key === 'tempo' ? `${Math.round(tempoToBpm(value))} BPM`
-    : control.key === 'beatRate' ? `${Number(beatRateToHz(value).toFixed(1))} Hz`
-      : value === 0 && (control.key === 'pulse' || control.key === 'binaural') ? 'Off' : `${Math.round(value * 100)}%`;
-  const accessibleValue = control.key === 'tempo' ? `${Math.round(tempoToBpm(value))} beats per minute`
-    : control.key === 'beatRate' ? `${Number(beatRateToHz(value).toFixed(1))} hertz` : display;
-  return <div className="sound-control rhythm-control">
-    <div className="mb-3 flex items-center justify-between gap-2"><label htmlFor={control.key}>{control.label}</label><output htmlFor={control.key}>{display}</output></div>
-    <input id={control.key} type="range" min="0" max="100" step="1" value={Math.round(value * 100)}
-      onChange={e => onChange(control.key, Number(e.target.value) / 100)} aria-valuetext={accessibleValue}
-      aria-describedby={`${control.key}-help`} style={{ '--fill': `${value * 100}%` } as CSSProperties} />
-    <div className="range-endpoints mt-2 flex justify-between" aria-hidden="true"><span>{control.low}</span><span>{control.high}</span></div>
-    <p className="synth-description mt-3" id={`${control.key}-help`}>{control.description}</p>
-  </div>;
-}
 
 function Dialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -68,37 +50,6 @@ function Dialog({ title, onClose, children, wide = false }: { title: string; onC
   </dialog>;
 }
 
-function SoundMeter({ engine, playing }: { engine: AmbientEngine | null; playing: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    const analyser = engine?.getAnalyser();
-    if (!el || !analyser || !playing) return;
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    let frame = 0;
-    let last = 0;
-    const tick = (time: number) => {
-      if (document.hidden) { frame = 0; return; }
-      if (time - last > 85) {
-        analyser.getByteFrequencyData(data);
-        Array.from(el.children).forEach((bar, i) => {
-          const level = data[2 + i * 3] / 255;
-          (bar as HTMLElement).style.transform = `scaleY(${.18 + level * .82})`;
-        });
-        last = time;
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    const onVisibility = () => { if (!document.hidden && !frame) frame = requestAnimationFrame(tick); };
-    frame = requestAnimationFrame(tick);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', onVisibility); };
-  }, [engine, playing]);
-  return <span ref={ref} className={`sound-meter ${playing ? 'is-playing' : ''}`} aria-hidden="true">
-    {[0, 1, 2, 3, 4].map(n => <i key={n} />)}
-  </span>;
-}
-
 function App() {
   const [current, setCurrent] = useState(loadCurrent);
   const { atmosphere, identity } = current;
@@ -112,11 +63,13 @@ function App() {
   const [studioOpen, setStudioOpen] = useState(false);
   const [history, setHistory] = useState<CurrentPlace[]>([]);
   const [placeName, setPlaceName] = useState('');
-  const [savedName, setSavedName] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const savedName = saved.find(place => place.id === savedId)?.name;
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [seconds, setSeconds] = useState(0);
   const engineRef = useRef<AmbientEngine | null>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<HTMLButtonElement>(null);
   const preMute = useRef(settings.volume || .5);
 
@@ -146,6 +99,33 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  const leaveImmersive = useCallback(() => {
+    setImmersive(false);
+    requestAnimationFrame(() => restoreFocus.current?.focus());
+  }, []);
+
+  useEffect(() => {
+    const controls = shell.current;
+    if (!immersive || !playing || !controls) return;
+    let timer: number;
+    const reveal = () => {
+      window.clearTimeout(timer);
+      controls.classList.remove('resting');
+      timer = window.setTimeout(() => controls.classList.add('resting'), 4500);
+    };
+    reveal();
+    window.addEventListener('pointermove', reveal);
+    window.addEventListener('pointerdown', reveal);
+    window.addEventListener('keydown', reveal);
+    return () => {
+      window.clearTimeout(timer);
+      controls.classList.remove('resting');
+      window.removeEventListener('pointermove', reveal);
+      window.removeEventListener('pointerdown', reveal);
+      window.removeEventListener('keydown', reveal);
+    };
+  }, [immersive, playing]);
+
   const togglePlayback = useCallback(async () => {
     if (busy) return;
     setBusy(true);
@@ -168,31 +148,33 @@ function App() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (event.code === 'Escape' && immersive && !dialog) { setImmersive(false); requestAnimationFrame(() => restoreFocus.current?.focus()); return; }
+      if (event.code === 'Escape' && immersive && !dialog) { leaveImmersive(); return; }
       if (dialog || /INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName) || target.isContentEditable) return;
       if (event.code === 'Space') { event.preventDefault(); void togglePlayback(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, immersive, togglePlayback]);
+  }, [dialog, immersive, leaveImmersive, togglePlayback]);
 
   const changeSetting = (key: keyof SoundSettings, value: number) => {
     setCurrent(old => ({ ...old, settings: { ...old.settings, [key]: value } }));
-    if (key !== 'volume') setSavedName(null);
+    if (key !== 'volume') setSavedId(null);
   };
-  const chooseAtmosphere = (id: AtmosphereId, custom?: SoundSettings, name?: string, sound: SoundIdentity = identity) => {
+  const chooseAtmosphere = (id: AtmosphereId, custom?: SoundSettings, placeId?: string, sound: SoundIdentity = identity) => {
     const next = custom ? { ...custom } : { ...settings };
     setCurrent({ atmosphere: id, settings: next, identity: sound });
     if (playing) engineRef.current?.setAtmosphere(id, next, sound);
-    setSavedName(name ?? null);
+    setSavedId(placeId ?? null);
     setError('');
+    setNotice('');
   };
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-  const applySound = (sound: SoundIdentity, next: SoundSettings, remember = true) => {
-    if (remember) setHistory(old => [...old.slice(-7), current]);
+  const applySound = (sound: SoundIdentity, next: SoundSettings) => {
+    setHistory(old => [...old.slice(-7), current]);
     setCurrent({ atmosphere, settings: next, identity: sound });
+    setNotice('');
     if (playing) engineRef.current?.setSound(sound, next);
-    setSavedName(null);
+    setSavedId(null);
     setError('');
   };
   const chooseSound = (id: SoundPresetId) => {
@@ -210,11 +192,10 @@ function App() {
     applySound(variation.identity, preserveListeningSettings(variation.settings));
     setNotice(`A new variation of ${soundPreset.name.toLowerCase()}.`);
   };
-  const rhythmMode = settings.pulse === 0 ? 'floating' : settings.bounce > .35 ? 'bounce' : 'pulse';
   const chooseRhythm = (mode: 'floating' | 'pulse' | 'bounce') => {
     const next = mode === 'floating' ? { pulse: 0 } : mode === 'pulse' ? { pulse: .5, bounce: 0 } : { pulse: .65, bounce: .7 };
     setCurrent(old => ({ ...old, settings: { ...old.settings, ...next } }));
-    setSavedName(null);
+    setSavedId(null);
   };
   const previousVariation = () => {
     const prior = history[history.length - 1];
@@ -225,19 +206,20 @@ function App() {
   };
   const resetSound = () => {
     setCurrent(old => ({ ...old, settings: { ...soundPreset.settings, volume: old.settings.volume, rain: old.settings.rain } }));
-    setSavedName(null);
+    setSavedId(null);
     setError('');
   };
-  const openSave = () => { setPlaceName(savedName || `${soundPreset.name}, my way`); setDialog('save'); };
+  const openSave = () => { setError(''); setPlaceName(savedName || `${soundPreset.name}, my way`); setDialog('save'); };
   const savePlace = (e: FormEvent) => {
     e.preventDefault();
     const name = placeName.trim();
     if (!name) return;
     if (saved.length >= 50) { setError('Your shelf is full. Remove a saved place to make room for another.'); return; }
-    const next = [...saved, { id: crypto.randomUUID(), name, atmosphere, settings: { ...settings }, identity: { ...identity } }];
+    const id = crypto.randomUUID();
+    const next = [...saved, { id, name, atmosphere, settings: { ...settings }, identity: { ...identity } }];
     if (!savePlaces(next)) { setError('Your browser could not save this place. Check that browser storage is allowed.'); return; }
     setSaved(next);
-    setSavedName(name);
+    setSavedId(id);
     setDialog(null);
     setNotice(`“${name}” saved on this device.`);
   };
@@ -253,157 +235,124 @@ function App() {
     else { preMute.current = settings.volume; changeSetting('volume', 0); }
   };
 
+  const currentIndex = SOUND_PRESETS.indexOf(soundPreset);
+  const stepPreset = (delta: number) => {
+    chooseSound(SOUND_PRESETS[(currentIndex + delta + SOUND_PRESETS.length) % SOUND_PRESETS.length].id);
+  };
+  const toggleStudio = () => {
+    setStudioOpen(!studioOpen);
+    requestAnimationFrame(() => {
+      const toggle = document.getElementById('synth-toggle');
+      if (studioOpen) toggle?.focus({ preventScroll: true });
+      (studioOpen ? toggle : document.getElementById('synth-panel'))?.scrollIntoView({
+        block: studioOpen ? 'nearest' : 'start',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
+    });
+  };
+  const timer = <time className="session-time" dateTime={`PT${seconds}S`}>
+    {Math.floor(seconds / 60).toString().padStart(2, '0')}:{(seconds % 60).toString().padStart(2, '0')}
+  </time>;
+  const playIcon = playing ? <Pause size={28} weight="fill" /> : <Play size={28} weight="fill" className="ml-1" />;
+  const playLabel = playing ? 'Pause soundscape' : 'Play soundscape';
+
   return <div className={`stillroom theme-${atmosphere} ${immersive ? 'immersive' : ''}`}>
     <AtmosphereScene atmosphere={atmosphere} rain={settings.rain} darkness={settings.darkness} movement={settings.movement} playing={playing} />
     <div className="scene-shade" aria-hidden="true" />
-    <div className="app-shell relative mx-auto flex min-h-dvh w-full max-w-[1600px] flex-col px-6 md:px-12 lg:px-[72px]">
-      <header className="app-header flex items-center justify-between gap-4 py-7 md:py-9">
-        <a href="./" className="brand flex items-center gap-3" aria-label="Stillroom home">
-          <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-          <span>stillroom<span className="brand-period">.</span></span>
+    <div className="app-shell" ref={shell}>
+      <header className="app-header">
+        <a href="./" className="brand" aria-label="Stillroom home">
+          <svg viewBox="0 0 40 34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <path d="M1 20h38M3 16a17.5 17.5 0 0 1 34 0M8 16a12.6 12.6 0 0 1 24 0M13 16a8 8 0 0 1 14 0M7 25h26M13 30h14"/>
+          </svg>
+          Stillroom
         </a>
-        {!immersive && <nav className="flex items-center gap-2 sm:gap-5" aria-label="Your soundscape">
-          <button className="text-button" onClick={() => { setError(''); setDialog('library'); }}><BookmarkSimple size={17} /><span>Saved places</span><span className="count">{saved.length.toString().padStart(2, '0')}</span></button>
-          <span className="nav-divider hidden sm:block" />
-          <button ref={restoreFocus} className="text-button focus-toggle" onClick={() => setImmersive(true)} aria-label="Just listen"><ArrowsOutSimple size={17} /><span className="hidden sm:inline">Just listen</span></button>
-        </nav>}
-        {immersive && <button className="text-button immersive-return" onClick={() => setImmersive(false)} autoFocus><ArrowsInSimple size={17} />Show controls<span className="keycap hidden sm:inline">esc</span></button>}
+        {!immersive ? <nav aria-label="Your soundscape">
+          <div className="volume">
+            {(playing || seconds > 0) && timer}
+            <button className="icon-button" onClick={toggleMute} aria-label={muted ? 'Unmute sound' : 'Mute sound'}>
+              {muted ? <SpeakerSlash size={21} /> : <SpeakerHigh size={21} />}
+            </button>
+            <input aria-label="Master volume" type="range" value={Math.round(settings.volume * 100)}
+              onChange={e => changeSetting('volume', e.target.valueAsNumber / 100)}
+              style={{ '--fill': settings.volume * 100 + '%' } as CSSProperties} />
+          </div>
+          <span className="divider" />
+          <button className="text-button library-button" aria-label="Saved places" onClick={() => { setError(''); setDialog('library'); }}>
+            <BookmarksSimple size={19} /><span>Saved places</span>
+          </button>
+          <button ref={restoreFocus} className="pill focus-toggle" onClick={() => { setNotice(''); setImmersive(true); }} aria-label="Just listen">
+            <CornersOut size={18} /><span>Just listen</span>
+          </button>
+        </nav> : <button className="pill" onClick={leaveImmersive} autoFocus><CornersIn size={18} />Show controls</button>}
       </header>
 
-      {!immersive && <>
-        <main className="main-stage flex flex-1 items-center">
-          <div className="atmosphere-heading">
-            <button className="preset-opener eyebrow mb-5 flex items-center gap-3" onClick={() => setDialog('sounds')} disabled={busy} aria-label="Choose sound preset"><span className="small-line" />GENERATIVE AMBIENT<span className="preset-count">{SOUND_PRESETS.length} PRESETS</span><CaretDown size={12} /></button>
-            <h1>{soundPreset.name}</h1>
-            <p className="atmosphere-description mt-5">{soundPreset.description}</p>
-            <div className="listen-actions mt-8 flex flex-wrap items-center gap-3 md:mt-9">
-              <button className="listen-button inline-flex items-center gap-3" disabled={busy} onClick={() => void togglePlayback()} aria-label={playing ? 'Pause soundscape' : 'Play soundscape'}>
-                {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
-                {busy ? (playing ? 'Fading out…' : 'Settling in…') : playing ? 'Pause for a moment' : 'Begin listening'}
+      {immersive ? <main className="focus-stage">
+        <button className="mini-player" onClick={togglePlayback} disabled={busy} aria-label={playLabel}>
+          {playIcon} {soundPreset.name} {timer}
+        </button>
+      </main> : <>
+        <main className="player">
+          <button className="pill preset-opener" aria-label="Choose sound preset" aria-haspopup="dialog"
+            disabled={busy} onClick={() => setDialog('sounds')}>
+            <SquaresFour size={16} />{SOUND_PRESETS.length} PRESETS<CaretDown size={13} />
+          </button>
+          <div className="preset-title">
+            <button className="icon-button" aria-label="Previous preset" title="Previous preset" disabled={busy} onClick={() => stepPreset(-1)}>
+              <CaretLeft size={26} weight="light" />
+            </button>
+            <h1 key={soundPreset.id} className={soundPreset.name.length >= 12 ? 'long-title' : undefined}>{soundPreset.name}</h1>
+            <button className="icon-button" aria-label="Next preset" title="Next preset" disabled={busy} onClick={() => stepPreset(1)}>
+              <CaretRight size={26} weight="light" />
+            </button>
+          </div>
+          <p className="description" aria-live="polite"><span className="sr-only">{soundPreset.name}. </span>{soundPreset.description}</p>
+          <div className="transport">
+            <Waveform engine={engineRef.current} playing={playing} seed={identity.seed} />
+            <button className="play" disabled={busy} aria-label={playLabel} title={playLabel + ' (Space)'} onClick={togglePlayback}>
+              {playIcon}
+            </button>
+          </div>
+          <div className="player-tools">
+            <div className="variation-tools">
+              <button className="text-button" onClick={randomize} disabled={busy} title={`Create a variation of ${soundPreset.name}`}>
+                <Shuffle size={19} />New variation
               </button>
-              <button className="randomize-button flex items-center gap-2" onClick={randomize} disabled={busy} title={`Create new harmony, voicings, and texture within ${soundPreset.name}`}><DiceFive size={18} />New variation</button>
-              <button className="history-button icon-button" onClick={previousVariation} disabled={!history.length || busy} aria-label="Previous variation" title="Return to your previous sound"><ArrowCounterClockwise size={17} /></button>
+              {history.length > 0 && <button className="icon-button undo" onClick={previousVariation} disabled={busy} aria-label="Previous variation" title="Previous variation">
+                <ArrowCounterClockwise size={17} />
+              </button>}
             </div>
-            <p className="generative-note mt-5">{playing ? 'An unfolding composition. Let it find its way.' : 'Choose a sound. Find a variation. Let it unfold.'}</p>
-            {error && !dialog && <p className="inline-error mt-5 max-w-md" role="alert">{error}</p>}
+            <span className="divider" />
+            <button className="text-button" onClick={openSave} aria-label="Save this place" title={savedName ?? 'Save this place'}>
+              <BookmarkSimple size={19} weight={savedName ? 'fill' : 'regular'} />{savedName ? 'Saved' : 'Save place'}
+            </button>
           </div>
-          <div className="scene-caption hidden lg:block" aria-hidden="true"><span className="caption-line" />{atmosphere === 'city' ? 'THE CITY CAN WAIT.' : 'LET THE AFTERNOON GO.'}</div>
         </main>
-
-        <section className="control-deck" aria-label="Shape your atmosphere">
-          <div className="place-picker">
-            <p className="eyebrow mb-4">SOMEWHERE TO GO</p>
-            <div className="place-options grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-2">
-              {(Object.keys(atmospheres) as AtmosphereId[]).map(id => <button key={id} className={`place-option ${id === atmosphere ? 'selected' : ''}`} disabled={busy}
-                aria-pressed={id === atmosphere} onClick={() => chooseAtmosphere(id)}>
-                <span className={`place-thumb thumb-${id}`} aria-hidden="true"><i /><b /></span>
-                <span className="min-w-0 text-left"><span className="place-title">{atmospheres[id].name}</span><span className="place-detail">{atmospheres[id].short}</span></span>
-                {id === atmosphere ? <span className="selected-dot" aria-hidden="true" /> : <ArrowUpRight className="place-arrow" size={17} />}
-              </button>)}
-            </div>
-          </div>
-          <div className="sound-shaping">
-            <div className="mb-6 flex items-center justify-between gap-4">
-              <p className="eyebrow">MAKE IT YOURS</p>
-              <button className="reset-button flex items-center gap-1.5" disabled={busy} onClick={resetSound} title="Restore this synth preset’s original settings"><ArrowCounterClockwise size={13} />Reset</button>
-            </div>
-            <div className="knob-grid grid grid-cols-2 gap-x-8 gap-y-7 sm:gap-x-10 xl:grid-cols-4 xl:gap-x-8">
-              {soundControls.map(control => <div className="sound-control" key={control.key}>
-                <div className="mb-3 flex items-center justify-between"><label htmlFor={control.key}>{control.label}</label><output htmlFor={control.key}>{Math.round(settings[control.key] * 100).toString().padStart(2, '0')}</output></div>
-                <input id={control.key} type="range" min="0" max="100" step="1" value={Math.round(settings[control.key] * 100)}
-                  onChange={e => changeSetting(control.key, Number(e.target.value) / 100)}
-                  aria-valuetext={`${Math.round(settings[control.key] * 100)} percent`}
-                  style={{ '--fill': `${settings[control.key] * 100}%` } as CSSProperties} />
-                <div className="range-endpoints mt-2 flex justify-between" aria-hidden="true"><span>{control.low}</span><span>{control.high}</span></div>
-              </div>)}
-            </div>
-            <div className="rhythm-row mt-6">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                <p className="eyebrow">RHYTHM</p>
-                <div className="rhythm-options" role="group" aria-label="Rhythm" aria-describedby="rhythm-help">
-                  {(['floating', 'pulse', 'bounce'] as const).map(mode => <button key={mode} className="rhythm-option" disabled={busy}
-                    aria-pressed={rhythmMode === mode} onClick={() => chooseRhythm(mode)}>{mode === 'floating' ? 'Floating' : mode === 'pulse' ? 'Pulse' : 'Bounce'}</button>)}
-                </div>
-              </div>
-              <p id="rhythm-help" className="synth-description mt-3 rhythm-help">Let it float, add a steady pulse, or give it a little bounce.</p>
-            </div>
-            <div className="save-row mt-7 flex items-center justify-between gap-4">
-              <button className={`studio-toggle flex items-center gap-2 ${studioOpen ? 'active' : ''}`} onClick={() => setStudioOpen(old => !old)} aria-expanded={studioOpen} aria-controls="synth-panel"><SlidersHorizontal size={15} />{studioOpen ? 'Close the synth' : 'Open the synth'}<CaretDown size={11} className={studioOpen ? 'rotate-180' : ''} /></button>
-              <button className="save-button flex shrink-0 items-center gap-2" onClick={openSave}><Plus size={15} />Save this place</button>
-            </div>
-            {studioOpen && <div id="synth-panel" className="synth-panel">
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-2"><p className="eyebrow">INSIDE THE SOUND</p><span className="variation-id">VARIATION {identity.seed.toString(16).padStart(8, '0').toUpperCase()}</span></div>
-              <div className="layer-mixer">
-                <p className="synth-section-label mb-5">Four layers, moving at their own pace.</p>
-                <div className="advanced-grid grid grid-cols-2 gap-x-8 gap-y-7 xl:grid-cols-4">
-                  {layerControls.map(control => <div className="sound-control" key={control.key}>
-                    <div className="mb-3 flex items-center justify-between"><label htmlFor={control.key}>{control.label}</label><output htmlFor={control.key}>{Math.round(settings[control.key] * 100).toString().padStart(2, '0')}</output></div>
-                    <input id={control.key} type="range" min="0" max="100" step="1" value={Math.round(settings[control.key] * 100)} onChange={e => changeSetting(control.key, Number(e.target.value) / 100)} aria-describedby={`${control.key}-help`} style={{ '--fill': `${settings[control.key] * 100}%` } as CSSProperties} />
-                    <div className="range-endpoints mt-2 flex justify-between" aria-hidden="true"><span>{control.low}</span><span>{control.high}</span></div>
-                    <p className="synth-description mt-3" id={`${control.key}-help`}>{control.description}</p>
-                  </div>)}
-                </div>
-              </div>
-              <div className="advanced-grid grid grid-cols-2 gap-x-8 gap-y-7 xl:grid-cols-4">
-                {synthControls.map(control => <div className="sound-control" key={control.key}>
-                  <div className="mb-3 flex items-center justify-between"><label htmlFor={control.key}>{control.label}</label><output htmlFor={control.key}>{Math.round(settings[control.key] * 100).toString().padStart(2, '0')}</output></div>
-                  <input id={control.key} type="range" min="0" max="100" step="1" value={Math.round(settings[control.key] * 100)} onChange={e => changeSetting(control.key, Number(e.target.value) / 100)} aria-describedby={`${control.key}-help`} style={{ '--fill': `${settings[control.key] * 100}%` } as CSSProperties} />
-                  <div className="range-endpoints mt-2 flex justify-between" aria-hidden="true"><span>{control.low}</span><span>{control.high}</span></div>
-                  <p className="synth-description mt-3" id={`${control.key}-help`}>{control.description}</p>
-                </div>)}
-              </div>
-              <div className="rhythm-mixer">
-                <p className="synth-section-label mb-5">Give the sound a rhythm.</p>
-                <div className="advanced-grid grid grid-cols-2 gap-x-8 gap-y-7 xl:grid-cols-3">
-                  {pulseControls.map(control => <RhythmControl key={control.key} control={control} value={settings[control.key]} onChange={changeSetting} />)}
-                </div>
-              </div>
-              <div className="rhythm-mixer headphone-mixer">
-                <p className="synth-section-label">A separate beat, for headphones.</p>
-                <p className="synth-footnote mt-2 mb-5">A binaural beat uses slightly different tones in your left and right ears. Use stereo headphones to hear the effect. It has its own rate, separate from the rhythm above.</p>
-                <div className="advanced-grid grid grid-cols-2 gap-x-8 gap-y-7">
-                  {headphoneControls.map(control => <RhythmControl key={control.key} control={control} value={settings[control.key]} onChange={changeSetting} />)}
-                </div>
-              </div>
-              <p className="synth-footnote mt-6">Tone changes blend in as you play. Harmony and note density settle in with the next phrase. New variations and sound presets keep your rhythm and headphone beat settings.</p>
-              {savedName && <span className="current-place-label mt-3"><Check size={13} />{savedName}</span>}
-            </div>}
-          </div>
-        </section>
+        <Mixer settings={settings} atmosphere={atmosphere} studioOpen={studioOpen} busy={busy} onChange={changeSetting}
+          onRhythm={chooseRhythm} onScene={chooseAtmosphere} onReset={resetSound} onToggle={toggleStudio} />
+        {studioOpen && <SynthPanel settings={settings} seed={identity.seed} onChange={changeSetting} onClose={toggleStudio} />}
       </>}
-
-      {immersive && <main className="flex flex-1 items-end justify-center pb-12"><button className="immersive-play text-button" onClick={() => void togglePlayback()} disabled={busy} aria-label={playing ? 'Pause soundscape' : 'Play soundscape'}>{playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}{playing ? 'Pause' : 'Listen'}<span className="mx-2 opacity-30">/</span>{soundPreset.name}</button></main>}
-
-      {!immersive && <footer className="app-footer flex flex-wrap items-center justify-between gap-x-4 gap-y-4 py-6 md:py-7">
-        <div className="playback-status flex items-center gap-3" role="status">
-          <SoundMeter engine={engineRef.current} playing={playing} />
-          <span>{playing ? (muted ? 'Playing · muted' : 'Gently evolving') : seconds ? 'Taking a breath' : 'Ready when you are'}</span>
-          {seconds > 0 && <span className="session-time">{Math.floor(seconds / 60).toString().padStart(2, '0')}:{(seconds % 60).toString().padStart(2, '0')}</span>}
-        </div>
-        <span className="device-note hidden md:block">Composed as you listen. Saved only on your device.</span>
-        <div className="volume-control flex items-center gap-3">
-          <button className="volume-button" onClick={toggleMute} aria-label={muted ? 'Unmute sound' : 'Mute sound'}>{muted ? <SpeakerSlash size={18} /> : <SpeakerHigh size={18} />}</button>
-          <label htmlFor="volume" className="sr-only">Master volume</label>
-          <input id="volume" type="range" min="0" max="100" step="1" value={Math.round(settings.volume * 100)} onChange={e => changeSetting('volume', Number(e.target.value) / 100)} style={{ '--fill': `${settings.volume * 100}%` } as CSSProperties} />
-          <output htmlFor="volume">{Math.round(settings.volume * 100)}</output>
-        </div>
-      </footer>}
     </div>
+    {error && !dialog && <p className="toast visible inline-error" role="alert">{error}</p>}
+    <span className="sr-only" role="status">
+      {playing ? (muted ? 'Playing, muted' : 'Playing') : seconds ? 'Paused' : ''}
+    </span>
+    <div className={`toast ${notice && !error ? 'visible' : ''}`} role="status">{notice}</div>
 
-    <div className={`toast ${notice ? 'visible' : ''}`} role="status">{notice}</div>
-
-    {dialog === 'sounds' && <Dialog wide title="Find your sound" onClose={() => setDialog(null)}>
-      <p className="dialog-note mb-6">Each starting point has its own voice, harmony, and way of moving. Try a new variation to wander further.</p>
-      <div className="sound-library grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {SOUND_PRESETS.map((sound, index) => <button className={`sound-preset-option ${identity.preset === sound.id ? 'selected' : ''}`} key={sound.id} disabled={busy} aria-pressed={identity.preset === sound.id} onClick={() => chooseSound(sound.id)}>
-          <div className="mb-3 flex items-center justify-between"><span className="sound-index">{(index + 1).toString().padStart(2, '0')}</span>{identity.preset === sound.id ? <Check size={14} /> : <span className={`timbre-mark timbre-${sound.id}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></span>}</div>
-          <span className="block text-sm">{sound.name}</span><span className="sound-preset-description mt-2 block">{sound.description}</span>
+    {dialog === 'sounds' && <Dialog wide title="Sound presets" onClose={() => setDialog(null)}>
+      <div className="sound-library">
+        {SOUND_PRESETS.map((sound, index) => <button key={sound.id} disabled={busy}
+          aria-pressed={identity.preset === sound.id} onClick={() => chooseSound(sound.id)}>
+          <span className="sound-index">{(index + 1).toString().padStart(2, '0')}</span>
+          <span className="preset-name">{sound.name}</span>
+          {identity.preset === sound.id && <Check size={17} />}
+          <span className="preset-detail">{sound.description}</span>
         </button>)}
       </div>
     </Dialog>}
-    {dialog === 'save' && <Dialog title="Keep this feeling." onClose={() => { setDialog(null); setError(''); }}>
+    {dialog === 'save' && <Dialog title="Save this place" onClose={() => { setDialog(null); setError(''); }}>
       <form onSubmit={savePlace}>
-        <p className="dialog-note mb-7">Your synth preset, variation, settings, and landscape. Saved in this browser, ready to unfold again.</p>
+        <p className="dialog-note mb-7">Your sound, variation, settings and landscape will be saved in this browser.</p>
         <label className="mb-2 block text-sm" htmlFor="place-name">Name your place</label>
         <input autoFocus id="place-name" className="name-input w-full" maxLength={48} required value={placeName} onChange={e => setPlaceName(e.target.value)} />
         {error && <p className="inline-error mt-4" role="alert">{error}</p>}
@@ -411,11 +360,11 @@ function App() {
       </form>
     </Dialog>}
     {dialog === 'library' && <Dialog title="Your saved places" onClose={() => { setDialog(null); setError(''); }}>
-      <p className="dialog-note mb-6">A few feelings to come back to. Saved on this device.</p>
+      <p className="dialog-note mb-6">Choose a place to restore its sound and landscape.</p>
       {saved.length === 0 ? <div className="empty-shelf py-8 text-center"><BookmarkSimple size={32} className="mx-auto mb-4" weight="thin" /><p>No places saved yet.</p><button className="text-button mx-auto mt-4" onClick={openSave}><Plus size={15} />Save your first place</button></div>
         : <div className="saved-list">{saved.map(place => <div className="saved-place flex items-center gap-3" key={place.id}>
-          <button disabled={busy} className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => { setHistory(old => [...old.slice(-7), current]); chooseAtmosphere(place.atmosphere, place.settings, place.name, place.identity); setDialog(null); setNotice(`“${place.name}” restored.`); }}>
-            <span className={`place-thumb thumb-${place.atmosphere}`} aria-hidden="true"><i /><b /></span>
+          <button disabled={busy} className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => { setHistory(old => [...old.slice(-7), current]); chooseAtmosphere(place.atmosphere, place.settings, place.id, place.identity); setDialog(null); setNotice(`“${place.name}” restored.`); }}>
+            <span className={`place-thumb thumb-${place.atmosphere}`} aria-hidden="true" />
             <span className="min-w-0"><span className="block truncate text-sm">{place.name}</span><span className="place-detail">{SOUND_PRESETS.find(p => p.id === place.identity.preset)?.name} · {atmospheres[place.atmosphere].name}</span></span>
           </button>
           <button className="icon-button" onClick={() => removePlace(place)} aria-label={`Delete ${place.name}`}><Trash size={17} /></button>

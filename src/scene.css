@@ -4,7 +4,7 @@
   overflow: hidden;
   pointer-events: none;
   isolation: isolate;
-  background: #182c23;
+  background: #0b1936;
   contain: strict;
 }
 
@@ -20,26 +20,38 @@
 .scene-photo {
   display: block;
   object-fit: cover;
-  object-position: center;
-  transition: opacity 1.8s ease;
+  transition: opacity 1.6s ease;
 }
-
-.scene-photo--city { opacity: 1; }
-.scene-photo--afternoon { opacity: 0; }
+.scene-photo--city { object-position: 68% 55%; }
+.scene-photo--afternoon { opacity: 0; object-position: 62% 55%; }
 .atmosphere-scene[data-atmosphere='afternoon'] .scene-photo--city { opacity: 0; }
 .atmosphere-scene[data-atmosphere='afternoon'] .scene-photo--afternoon { opacity: 1; }
 
 .scene-darkness {
-  background: #091710;
+  background: #060e26;
   opacity: var(--scene-darkness, 0.08);
-  transition: opacity 0.8s ease;
+  transition: opacity .8s ease;
 }
 
-@media (max-width: 700px) {
-  .scene-photo--city { object-position: 67% center; }
-  .scene-photo--afternoon { object-position: 62% center; }
+@media (max-aspect-ratio: 3/2) {
+  .scene-photo--city { object-position: 81% center; }
+  .scene-photo--afternoon { object-position: 77% center; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .scene-photo { transition-duration: 0.15s; }
+/* Keep the horizon between the player and mixer in portrait windows. */
+@media (orientation: portrait) {
+  .atmosphere-scene { background: linear-gradient(#051139, #183876 42%, #040e23 80%); }
+  .atmosphere-scene[data-atmosphere='afternoon'] { background: linear-gradient(#072a38, #154453 42%, #081c1a 80%); }
+  .stillroom:not(.immersive) .scene-photo {
+    height: 94%;
+    mask-image: linear-gradient(black 84%, transparent);
+  }
+}
+@media (max-width: 550px) and (orientation: portrait) {
+  .scene-photo--city { object-position: 87% center; }
+  .stillroom:not(.immersive) .scene-photo {
+    top: max(150px, 57dvh - 304px);
+    height: max(420px, 54%);
+    mask-image: linear-gradient(transparent 16%, black 51%, black 80%, transparent);
+  }
 }

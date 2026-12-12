@@ -53,9 +53,7 @@ Use the landscape thumbnails to switch between **Rainy city**, **Faded
 afternoon**, **Violet coast**, **Northern lights**, and **Painted canyon**.
 The same composition keeps playing. Hover or focus a thumbnail to see its name.
 
-Try **Northern lights** with **Pale aurora**, then turn on **Neural beats**
-for a soft, shifting binaural accompaniment. Use stereo headphones and adjust
-the level in **Synth → Headphones**.
+For a first listen with stereo headphones, try [Pale aurora with Neural beats](#try-pale-aurora-with-neural-beats).
 
 **Just listen** hides the mixer and leaves a small player. During playback,
 the remaining controls fade away after a few seconds. Move the pointer, tap
@@ -126,38 +124,51 @@ a foundation, foreground the keys, or listen to the shifting texture by itself.
 **Reset** restores the selected preset's original synth settings while keeping
 volume and rain. This also turns off its optional pulse and headphone layers.
 
-### Floating, Pulse, and Bounce
+### How the beats work
 
-These shortcuts offer three ways to inhabit the same ambient composition:
+Stillroom gives you a musical rhythm and two optional headphone layers.
+You can use any of them with all 15 presets. Both headphone layers start off.
 
-- **Floating** silences the rhythmic layer.
-- **Pulse** adds an even, rounded repeating anchor.
-- **Bounce** adds stronger offbeat replies, alternating accents, and gentle swing.
+| Control | What you hear |
+| --- | --- |
+| **Floating** | The music unfolds without a regular pulse. Any headphone layers you’ve enabled keep playing. |
+| **Pulse** | Soft, evenly spaced notes mark the beat in the key of the piece. |
+| **Bounce** | Quieter notes answer between beats, with a little swing. |
+| **Neural beats** | Gentle swells trace the preset’s melodic pattern using notes from the current chord. The starting note and accents vary as the piece develops. |
+| **Headphone beat** | A steady pair of tones stays centered on the home note of the key as the chords change. |
 
-The detailed controls are **Pulse amount**, **Pace** from **48–108 BPM**, and
-**Bounce**. The groove has its own clock, so a quicker pace leaves the long
-ambient phrases free to move slowly. The rhythm uses pitched tones rather than
-a drum kit, and shares the composition's tonal center.
+Open **Synth → Rhythm** to adjust **Pulse amount**, **Pace** (48–108 beats
+per minute), and **Bounce**. The groove can move quickly while the chords
+still change slowly.
 
-### Neural beats and steady headphone tones
+### What a binaural beat sounds like
 
-**Neural beats** adds quiet binaural swells to any preset. The mixer toggle
-starts at 45%. Open **Synth → Headphones** to adjust the level. Each swell
-uses a note from the current chord. The pattern follows the preset’s melodic
-contour, with small variations in emphasis and starting note. **Movement**
-sets the approximate spacing between swells, from nine seconds down to five.
+With stereo headphones, each ear hears a slightly different tone. For example,
+when Neural beats picks an A at 220 Hz, the left ear might hear **217 Hz** and
+the right ear **223 Hz**. The 6 Hz difference can sound like a gentle flutter
+six times a second.
 
-**Headphone beat** adds a separate steady tone centered on the tonic.
-**Beat rate** sets the difference between the left and right tones in both
-layers, from **2–12 Hz**. Use stereo headphones for the binaural effect.
-You can switch either layer on independently or use them together.
+**Beat rate** sets that difference for both headphone layers, from 2 to 12 Hz.
+It starts at 6 Hz. **Movement** controls a slower change you can hear in
+Neural beats. Each note swells and fades over roughly five to nine seconds.
+Raise Movement to bring the swells closer together in upcoming phrases.
 
-This rate is independent of the groove's BPM. Floating can coexist with
-headphone tones, and Pulse or Bounce can play with both headphone layers off.
-The tones follow a clean stereo path around the room, chorus, and pitch drift.
-They are offered as an optional listening texture, with no health or cognitive
-benefit claims. The [rhythm research notes](docs/rhythm-spatial-research.md)
-explain the distinction and the supporting sources.
+You may recognize parts of this range from EEG terminology. Roughly 2–4 Hz
+falls in the delta band, 4–8 Hz in theta, and 8–12 Hz in alpha. These labels
+describe frequency ranges. Choosing a rate doesn’t mean your brain activity
+will follow it. Evidence for reliable effects on sleep, focus, or relaxation
+is inconclusive. See the [research notes](docs/rhythm-spatial-research.md).
+
+### Try Pale aurora with Neural beats
+
+1. Put on stereo headphones. Choose **Northern lights** and the **Pale aurora** preset.
+2. Select **Floating**, set **Movement** to **30%**, and start playback.
+3. Turn on **Neural beats** in the mixer. The first click sets it to 45%.
+4. In **Synth → Headphones**, lower **Neural beats** to **35%**, set **Beat rate**
+   to **6 Hz**, and leave **Headphone beat** off.
+
+Listen for the flutter inside each slow swell. After a few phrases, toggle
+**Neural beats** off and back on to hear what it adds while the music continues.
 
 ## Variations, continuity, and saved places
 
@@ -387,29 +398,6 @@ current preset settings. Full-clip RMS matching reduces loudness bias, with a
 shared lower target if needed to preserve peak headroom. It is not perceptual
 LUFS matching. See the [audition guide](docs/audition-guide.md) for the complete
 method and local serving instructions. Generated audio stays outside the repo.
-
-## Publish to GitHub Pages
-
-The **Publish Stillroom** workflow is manual-only. Ordinary pushes do not publish.
-For an approved release:
-
-1. Run the tests and production build, then commit and push the release to `main`.
-2. In GitHub Actions, open **Publish Stillroom**, choose **Run workflow**, and
-   select `main`.
-3. Wait for the build and deployment jobs to complete. The workflow installs the
-   browser, runs the tests, builds the app, and deploys the `dist/` artifact.
-4. Verify the public [Stillroom site](https://tsieck.github.io/ambient-soundscapes/),
-   including playback, controls, and artwork.
-
-The equivalent workflow dispatch with GitHub CLI is:
-
-```sh
-gh workflow run pages.yml --ref main
-```
-
-The repository's Pages source must use GitHub Actions. Vite's relative asset paths
-support the `/ambient-soundscapes/` repository subdirectory. The optional A/B page
-and temporary rendered audio are outside `dist/` and are not part of this release.
 
 ## License
 

@@ -320,7 +320,7 @@ test('older saved atmospheres gain a synth identity without losing their origina
   expect(migrated.identity).toEqual({ preset: 'tape', seed: 7103 });
   expect(migrated.settings).toMatchObject({ warmth: .31, darkness: .41, movement: .51, rain: .11, volume: .61 });
   const tapeDefaults = SOUND_PRESETS.find(preset => preset.id === 'tape')!.settings;
-  for (const key of ['space', 'density', 'drift', 'tension', 'bedLevel', 'padLevel', 'detailLevel', 'textureLevel', 'pulse', 'tempo', 'bounce', 'binaural', 'beatRate'] as const) {
+  for (const key of ['space', 'density', 'drift', 'tension', 'bedLevel', 'padLevel', 'detailLevel', 'textureLevel', 'pulse', 'tempo', 'bounce', 'binaural', 'neural', 'beatRate'] as const) {
     expect(migrated.settings[key]).toBe(tapeDefaults[key]);
   }
   await chooseSound(page, 'Glass garden');
@@ -390,36 +390,50 @@ test('Space toggles listening and Escape exits focus view from its focused butto
   await expect(page.getByRole('button', { name: 'Just listen', exact: true })).toBeFocused();
 });
 
-test('both illustrated backgrounds decode and stay fixed behind the scrolling controls', async ({ page }) => {
+test('all five illustrations decode, switch independently, and stay fixed behind the scrolling controls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const scene = page.locator('.atmosphere-scene');
-  const city = page.locator('.scene-photo--city');
-  const afternoon = page.locator('.scene-photo--afternoon');
-  for (const [photo, file] of [[city, 'rainy-city.jpg'], [afternoon, 'faded-afternoon.jpg']] as const) {
+  const original = await currentPlace(page);
+  const landscapes = page.getByRole('group', { name: 'Landscape' });
+  const choices = [
+    ['city', 'Rainy city', 'rainy-city.jpg'],
+    ['afternoon', 'Faded afternoon', 'faded-afternoon.jpg'],
+    ['coast', 'Violet coast', 'violet-coast.jpg'],
+    ['snow', 'Northern lights', 'northern-lights.jpg'],
+    ['desert', 'Painted canyon', 'painted-canyon.jpg'],
+  ];
+  await expect(landscapes.getByRole('button')).toHaveCount(choices.length);
+  for (const [id, name, file] of choices) {
+    const photo = scene.locator('.scene-photo--' + id);
+    const choice = landscapes.getByRole('button', { name });
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed', 'true');
+    await expect(landscapes.getByRole('button', { pressed: true })).toHaveCount(1);
+    await expect(scene).toHaveAttribute('data-atmosphere', id);
+    await expect(photo).toHaveCSS('opacity', '1');
+    expect(await currentPlace(page)).toEqual({ ...original, atmosphere: id });
     await expect(photo).toHaveAttribute('src', new RegExp(`/backgrounds/${file}$`));
     await expect.poll(() => photo.evaluate(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 500)).toBe(true);
     await expect(photo).toHaveCSS('object-fit', 'cover');
   }
   await expect(scene.locator('svg')).toHaveCount(0);
-  await expect(city).toHaveCSS('opacity', '1');
-  await page.getByRole('button', { name: /Faded afternoon/ }).click();
-  await expect(scene).toHaveAttribute('data-atmosphere', 'afternoon');
-  await expect(afternoon).toHaveCSS('opacity', '1');
-  await expect(city).toHaveCSS('opacity', '0');
+  await expect(scene.locator('.scene-photo--city')).toHaveCSS('opacity', '0');
+  await page.reload();
+  await expect(landscapes.getByRole('button', { name: 'Painted canyon' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Open the synth', exact: true }).click();
   await page.getByLabel('Texture', { exact: true }).scrollIntoViewIfNeeded();
   await expect(scene).toHaveCSS('position', 'fixed');
   expect(await scene.boundingBox()).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
 });
 
-for (const width of [320, 390, 768]) {
+for (const width of [320, 390, 551, 768]) {
   test(`fits a ${width}px viewport and keeps all visible buttons named`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Just listen', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Open the synth', exact: true }).click();
-    for (const name of ['Warmth', 'Darkness', 'Movement', 'Rain', 'Master volume', 'Space', 'Density', 'Drift', 'Harmony', 'Foundation', 'Chords', 'Details', 'Texture', 'Pulse amount', 'Pace', 'Bounce', 'Headphone beat', 'Beat rate']) {
+    for (const name of ['Warmth', 'Darkness', 'Movement', 'Rain', 'Master volume', 'Space', 'Density', 'Drift', 'Harmony', 'Foundation', 'Chords', 'Details', 'Texture', 'Pulse amount', 'Pace', 'Bounce', 'Neural beats', 'Headphone beat', 'Beat rate']) {
       await expect(page.getByLabel(name, { exact: true })).toBeVisible();
     }
     for (const button of await page.getByRole('button').all()) {
@@ -481,4 +495,45 @@ test('Just listen hides controls only during playback and reveals them on pointe
   await page.getByRole('button', { name: 'Show controls' }).click();
   await expect(focus).toBeFocused();
   await expect(page.getByRole('button', { name: 'Pause soundscape' })).toBeEnabled();
+});
+
+test('neural beats follow the listening settings and saved landscape without restarting the score', async ({ page }) => {
+  await observeAudio(page);
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const toggle = button('Neural beats');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await button('Play soundscape').click();
+  await expect(button('Pause soundscape')).toBeEnabled();
+  const starts = () => page.evaluate(() => (window as unknown as AudioProbe).__sourceStarts);
+  const before = await starts();
+  await toggle.click();
+  await button('Northern lights').click();
+  expect(await starts()).toBe(before);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await button('Open the synth').click();
+  const amount = page.getByRole('slider', { name: 'Neural beats' });
+  await expect(amount).toHaveValue('45');
+  await amount.press('ArrowLeft');
+  await toggle.click();
+  await expect(amount).toHaveValue('0');
+  await toggle.click();
+  await expect(amount).toHaveValue('44');
+  await button('Next preset').click();
+  await button('New variation').click();
+  const chosen = await currentPlace(page);
+  expect(chosen).toMatchObject({ atmosphere: 'snow', settings: { neural: .44, pulse: 0, binaural: 0 } });
+  await button('Save this place').click();
+  await page.getByLabel('Name your place').fill('Snowfall');
+  await button('Save place').click();
+  await button('Reset').click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await button('Violet coast').click();
+  await page.reload();
+  await button('Saved places').click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Snowfall/ }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Northern lights')).toHaveAttribute('aria-pressed', 'true');
+  expect(await currentPlace(page)).toEqual(chosen);
+  await expect(button('Play soundscape')).toBeEnabled();
 });

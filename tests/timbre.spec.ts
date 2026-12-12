@@ -5,7 +5,7 @@ const sustained: SoundSettings = {
   warmth: .3, darkness: .15, movement: 0, rain: 0, volume: .55,
   space: 0, density: .5, drift: 0, tension: .35,
   bedLevel: 0, padLevel: 1, detailLevel: 0, textureLevel: 0,
-  pulse: 0, tempo: .4, bounce: .35, binaural: 0, beatRate: .4,
+  pulse: 0, tempo: .4, bounce: .35, binaural: 0, neural: 0, beatRate: .4,
 }
 
 test.beforeEach(async ({ page }) => {

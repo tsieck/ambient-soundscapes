@@ -1,23 +1,15 @@
-import type { AtmosphereId, SoundSettings } from './audio';
-import { RHYTHM_DEFAULTS } from './rhythm';
+import type { AtmosphereId } from './audio';
 
-export const atmospheres: Record<AtmosphereId, {
-  name: string; eyebrow: string; description: string; short: string;
-  defaults: SoundSettings;
-}> = {
-  city: {
-    name: 'Rainy city', eyebrow: '01 / AFTER DARK',
-    description: 'Distant lights. Soft rain. Nowhere to be.',
-    short: 'Distant lights after dark',
-    defaults: { ...RHYTHM_DEFAULTS, warmth: .48, darkness: .66, movement: .32, rain: .56, volume: .5, space: .72, density: .35, drift: .22, tension: .28, bedLevel: .7, padLevel: .8, detailLevel: .45, textureLevel: .3 },
-  },
-  afternoon: {
-    name: 'Faded afternoon', eyebrow: '02 / SLOW DAYS',
-    description: 'Warm light. A hazy memory. Time to drift.',
-    short: 'Warm light over quiet hills',
-    defaults: { ...RHYTHM_DEFAULTS, warmth: .76, darkness: .28, movement: .4, rain: .12, volume: .5, space: .62, density: .42, drift: .38, tension: .22, bedLevel: .65, padLevel: .75, detailLevel: .5, textureLevel: .3 },
-  },
+export const atmospheres: Record<AtmosphereId, { name: string; image: string }> = {
+  city: { name: 'Rainy city', image: 'rainy-city.jpg' },
+  afternoon: { name: 'Faded afternoon', image: 'faded-afternoon.jpg' },
+  coast: { name: 'Violet coast', image: 'violet-coast.jpg' },
+  snow: { name: 'Northern lights', image: 'northern-lights.jpg' },
+  desert: { name: 'Painted canyon', image: 'painted-canyon.jpg' },
 };
+
+export const atmosphereIds = Object.keys(atmospheres) as AtmosphereId[];
+export const sceneImage = (id: AtmosphereId) => import.meta.env.BASE_URL + 'backgrounds/' + atmospheres[id].image;
 
 export const soundControls = [
   { key: 'warmth', label: 'Warmth', low: 'Cool', high: 'Warm' },
@@ -47,6 +39,7 @@ export const pulseControls = [
 ] as const;
 
 export const headphoneControls = [
-  { key: 'binaural', label: 'Headphone beat', low: 'Off', high: 'Present', description: 'The level of the two tones, one in each ear.' },
-  { key: 'beatRate', label: 'Beat rate', low: 'Slow', high: 'Quick', description: 'The difference between the tones, in hertz.' },
+  { key: 'neural', label: 'Neural beats', low: 'Off', high: 'Present', description: 'Gentle swells follow the chords. Movement shapes their pace.' },
+  { key: 'binaural', label: 'Headphone beat', low: 'Off', high: 'Present', description: 'A steady pair of tones tuned around the key note.' },
+  { key: 'beatRate', label: 'Beat rate', low: 'Slow', high: 'Quick', description: 'The frequency difference between ears for both layers.' },
 ] as const;

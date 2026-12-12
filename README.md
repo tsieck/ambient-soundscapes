@@ -19,7 +19,7 @@ implementation is an original instrument, with its own authored palettes and
 composition rules.
 
 No installation or account is needed. Sound is synthesized on your device using
-Web Audio. The interface pairs the instrument with two quiet, animated landscapes
+Web Audio. The interface pairs the instrument with five illustrated landscapes
 and keeps the deeper controls within reach.
 
 ## Start listening
@@ -49,7 +49,14 @@ For something intimate and a little whimsical, try **Paper lanterns**: soft,
 piano-like keys tracing small melodies against a warm backdrop. **Daydream**
 answers with rounded bell notes, gently wavering pads, and lilting figures.
 
-Choose **Rainy city** or **Faded afternoon** independently of the synth preset.
+Use the landscape thumbnails to switch between **Rainy city**, **Faded
+afternoon**, **Violet coast**, **Northern lights**, and **Painted canyon**.
+The same composition keeps playing. Hover or focus a thumbnail to see its name.
+
+Try **Northern lights** with **Pale aurora**, then turn on **Neural beats**
+for a soft, shifting binaural accompaniment. Use stereo headphones and adjust
+the level in **Synth → Headphones**.
+
 **Just listen** hides the mixer and leaves a small player. During playback,
 the remaining controls fade away after a few seconds. Move the pointer, tap
 the landscape or press Tab to reveal them. Choose **Show controls** or press
@@ -81,7 +88,7 @@ describes the authored starting points; your settings can take them elsewhere.
 | **Daydream** | Rounded bell keys and wavering pads | Light, lilting melodic figures with a warm music-box character and gentle motion. |
 
 The palettes are defined in [sound-presets.ts](src/sound-presets.ts) and
-[audio.ts](src/audio.ts). All begin with the optional pulse and headphone layer
+[audio.ts](src/audio.ts). All begin with the optional pulse and both headphone layers
 off. When you switch presets or generate variations, your current volume, rain,
 rhythm, and headphone settings stay in place.
 
@@ -94,7 +101,7 @@ rhythm, and headphone settings stay in place.
 | **Warmth** | The weight and warmth of the lower sound. |
 | **Darkness** | The overall brightness, from lighter upper detail to a deeper, filtered tone. |
 | **Movement** | Slow musical and timbral motion, including the depth of individual voices' color changes. |
-| **Rain** | The level of procedural rainfall and the landscape's rain treatment. |
+| **Rain** | The level of procedural rain and the intensity of the weather. Northern lights shows falling snow. |
 | **Master volume** | The complete output: music, rain, pulse, and headphone tones. The speaker button mutes and restores the previous level. |
 
 ### Inside the synth
@@ -132,14 +139,21 @@ The detailed controls are **Pulse amount**, **Pace** from **48–108 BPM**, and
 ambient phrases free to move slowly. The rhythm uses pitched tones rather than
 a drum kit, and shares the composition's tonal center.
 
-### The headphone layer
+### Neural beats and steady headphone tones
 
-**Headphone beat** adds a quiet pair of pure tones, one routed to each ear.
-**Beat rate** controls their frequency difference from **2–12 Hz**. Use stereo
-headphones for the binaural presentation.
+**Neural beats** adds quiet binaural swells to any preset. The mixer toggle
+starts at 45%. Open **Synth → Headphones** to adjust the level. Each swell
+uses a note from the current chord. The pattern follows the preset’s melodic
+contour, with small variations in emphasis and starting note. **Movement**
+sets the approximate spacing between swells, from nine seconds down to five.
+
+**Headphone beat** adds a separate steady tone centered on the tonic.
+**Beat rate** sets the difference between the left and right tones in both
+layers, from **2–12 Hz**. Use stereo headphones for the binaural effect.
+You can switch either layer on independently or use them together.
 
 This rate is independent of the groove's BPM. Floating can coexist with
-headphone tones, and Pulse or Bounce can play with the headphone layer off.
+headphone tones, and Pulse or Bounce can play with both headphone layers off.
 The tones follow a clean stereo path around the room, chorus, and pitch drift.
 They are offered as an optional listening texture, with no health or cognitive
 benefit claims. The [rhythm research notes](docs/rhythm-spatial-research.md)
@@ -204,7 +218,7 @@ determinism and signal measurements alone cannot establish musical quality.
 The engine uses native Web Audio oscillators, envelopes, filters, panners, delay,
 and convolution. Seventeen pitched ambient voice slots are reused: four for
 foundation, eight for chords, and five for details. Three resonant-noise voices
-form the texture pool. The pulse has six reusable voices; the headphone layer
+form the texture pool. The pulse has six reusable voices. Each headphone layer
 uses two separately routed sine oscillators.
 
 Subtractive, expressive brass, organ-like, bowed-envelope, soft-key, electric-key,
@@ -226,7 +240,7 @@ Foundation / Chords / Details / Texture / Pulse
   └─ layer-specific room feeds → Space → reverb ───┤
 Details → Space-controlled send → filtered echo ───┤
 Procedural rain ──────────────────────────────────┤
-Separate left/right headphone tones ──────────────┤
+Steady and generative headphone tones ────────────┤
                                                   ↓
                            subsonic filter → compressor → volume → output
 ```
@@ -322,7 +336,7 @@ site into `dist/`; `npm run preview` serves that production build locally.
 | [src/Mixer.tsx](src/Mixer.tsx), [src/SynthPanel.tsx](src/SynthPanel.tsx) | Main mixer and detailed synth controls. |
 | [src/Waveform.tsx](src/Waveform.tsx) | Spectrum-responsive animation around the play button. |
 | [src/audio.ts](src/audio.ts) | Synthesis, generative score, phrase checkpoints, mixing, and playback lifecycle. |
-| [src/rhythm.ts](src/rhythm.ts) | Pulse patterns, beat scheduling, and the separate headphone-tone pair. |
+| [src/rhythm.ts](src/rhythm.ts) | Pulse patterns, beat scheduling, and both stereo headphone layers. |
 | [src/room.ts](src/room.ts) | Deterministic stereo room response. |
 | [src/sound-presets.ts](src/sound-presets.ts) | Fifteen starting palettes and bounded variation generation. |
 | [src/presets.ts](src/presets.ts) | Landscape definitions and control labels. |

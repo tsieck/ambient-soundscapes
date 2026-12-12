@@ -28,7 +28,7 @@ function formatSetting(key: keyof SoundSettings, value: number) {
     const hz = Number(beatRateToHz(value).toFixed(1));
     return { display: `${hz} Hz`, spoken: `${hz} hertz` };
   }
-  const off = value === 0 && (key === 'pulse' || key === 'binaural');
+  const off = value === 0 && (key === 'pulse' || key === 'binaural' || key === 'neural');
   const display = off ? 'Off' : `${Math.round(value * 100)}%`;
   return { display, spoken: display };
 }
@@ -59,7 +59,7 @@ export default function SynthPanel({ settings, seed, onChange, onClose }: SynthP
           </div>;
         })}
         {controls === headphoneControls && <p className="synth-note">
-          A binaural beat pairs slightly different tones in the left and right ears.
+          Both layers use binaural beats.
           Use stereo headphones to hear the effect.
         </p>}
       </div>

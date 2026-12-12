@@ -20,12 +20,13 @@
 .scene-photo {
   display: block;
   object-fit: cover;
+  opacity: 0;
   transition: opacity 1.6s ease;
 }
+.scene-photo[data-current="true"] { opacity: 1; }
 .scene-photo--city { object-position: 68% 55%; }
-.scene-photo--afternoon { opacity: 0; object-position: 62% 55%; }
-.atmosphere-scene[data-atmosphere='afternoon'] .scene-photo--city { opacity: 0; }
-.atmosphere-scene[data-atmosphere='afternoon'] .scene-photo--afternoon { opacity: 1; }
+.scene-photo--afternoon { object-position: 62% 55%; }
+.scene-photo--coast, .scene-photo--snow, .scene-photo--desert { object-position: 58% 55%; }
 
 .scene-darkness {
   background: #060e26;
@@ -35,20 +36,26 @@
 
 @media (max-aspect-ratio: 3/2) {
   .scene-photo--city { object-position: 81% center; }
-  .scene-photo--afternoon { object-position: 77% center; }
+  .scene-photo--afternoon, .scene-photo--snow, .scene-photo--desert { object-position: 77% center; }
+  .scene-photo--coast { object-position: 72% center; }
 }
 
 /* Keep the horizon between the player and mixer in portrait windows. */
 @media (orientation: portrait) {
   .atmosphere-scene { background: linear-gradient(#051139, #183876 42%, #040e23 80%); }
   .atmosphere-scene[data-atmosphere='afternoon'] { background: linear-gradient(#072a38, #154453 42%, #081c1a 80%); }
+  .atmosphere-scene[data-atmosphere='coast'] { background: linear-gradient(#170e33, #3e1b59 42%, #110c24 80%); }
+  .atmosphere-scene[data-atmosphere='snow'] { background: linear-gradient(#010d1c, #002a46 42%, #041422 80%); }
+  .atmosphere-scene[data-atmosphere='desert'] { background: linear-gradient(#17091d, #40112e 42%, #1b0a16 80%); }
   .stillroom:not(.immersive) .scene-photo {
     height: 94%;
     mask-image: linear-gradient(black 84%, transparent);
   }
 }
-@media (max-width: 550px) and (orientation: portrait) {
+@media (max-width: 620px) and (orientation: portrait) {
   .scene-photo--city { object-position: 87% center; }
+  .scene-photo--snow { object-position: 86% center; }
+  .scene-photo--desert { object-position: 84% center; }
   .stillroom:not(.immersive) .scene-photo {
     top: max(150px, 57dvh - 304px);
     height: max(420px, 54%);

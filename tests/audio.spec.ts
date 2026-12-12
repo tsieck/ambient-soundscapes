@@ -9,7 +9,7 @@ const defaults: SoundSettings = {
   warmth: 0.6, darkness: 0.5, movement: 0.35, rain: 0.4, volume: 0.6,
   space: 0.65, density: 0.5, drift: 0.35, tension: 0.35,
   bedLevel: .55, padLevel: .75, detailLevel: .5, textureLevel: .3,
-  pulse: 0, tempo: .4, bounce: .35, binaural: 0, beatRate: .4,
+  pulse: 0, tempo: .4, bounce: .35, binaural: 0, neural: 0, beatRate: .4,
 }
 
 test.beforeEach(async ({ page }) => {
@@ -29,8 +29,8 @@ for (const id of ['city', 'afternoon'] as AtmosphereId[]) {
       const readings = []
       for (const settings of [
         defaults,
-        { ...defaults, warmth: 1, darkness: 0, movement: 1, rain: 1, volume: 1, space: 1, density: 1, drift: 1, tension: 1, bedLevel: 1, padLevel: 1, detailLevel: 1, textureLevel: 1, pulse: 1, tempo: 1, bounce: 1, binaural: 1, beatRate: 1 },
-        { ...defaults, warmth: 1, darkness: 1, movement: 1, rain: 1, volume: 1, space: 1, density: 1, drift: 1, tension: 1, bedLevel: 1, padLevel: 1, detailLevel: 1, textureLevel: 1, pulse: 1, tempo: 1, bounce: 1, binaural: 1, beatRate: 1 },
+        { ...defaults, warmth: 1, darkness: 0, movement: 1, rain: 1, volume: 1, space: 1, density: 1, drift: 1, tension: 1, bedLevel: 1, padLevel: 1, detailLevel: 1, textureLevel: 1, pulse: 1, tempo: 1, bounce: 1, binaural: 1, neural: 1, beatRate: 1 },
+        { ...defaults, warmth: 1, darkness: 1, movement: 1, rain: 1, volume: 1, space: 1, density: 1, drift: 1, tension: 1, bedLevel: 1, padLevel: 1, detailLevel: 1, textureLevel: 1, pulse: 1, tempo: 1, bounce: 1, binaural: 1, neural: 1, beatRate: 1 },
       ]) {
         const sampleRate = 24000
         const context = new OfflineAudioContext(2, sampleRate * 14, sampleRate)
@@ -98,7 +98,7 @@ test('moving volume to zero silences music, pulse, rain, and headphone beat afte
     }
     sound.stop()
     return { before, after }
-  }, { ...defaults, pulse: .8, binaural: .7 })
+  }, { ...defaults, pulse: .8, binaural: .7, neural: 1 })
   expect(result.before).toBeGreaterThan(0.02)
   expect(result.after).toBe(0)
 })

@@ -17,7 +17,7 @@ test('the intimate presets retain stereo headroom across seeds and extreme mixes
       warmth: 1, darkness: 0, movement: 1, rain: 1, volume: 1,
       space: 1, density: 1, drift: 1, tension: 1,
       bedLevel: 1, padLevel: 1, detailLevel: 1, textureLevel: 1,
-      pulse: 1, tempo: 1, bounce: 1, binaural: 1, beatRate: 1,
+      pulse: 1, tempo: 1, bounce: 1, binaural: 1, neural: 1, beatRate: 1,
     }
     const readings = [], rate = 24000
     for (const preset of ['lantern', 'daydream'] as const) {

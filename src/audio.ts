@@ -3,7 +3,7 @@ import { createRhythm, RHYTHM_DEFAULTS } from './rhythm'
 import { createRoomImpulse } from './room'
 export type { SoundIdentity, SoundPresetId } from './sound-presets'
 
-export type AtmosphereId = 'city' | 'afternoon'
+export type AtmosphereId = 'city' | 'afternoon' | 'coast' | 'snow' | 'desert'
 
 export interface SoundSettings {
   warmth: number
@@ -23,6 +23,7 @@ export interface SoundSettings {
   tempo: number
   bounce: number
   binaural: number
+  neural: number
   beatRate: number
 }
 
@@ -730,6 +731,7 @@ export function createSoundscape(
       const chordDegree = composition.degree
       const count = 2 + Math.round(value.density * 2)
       const chord = leadVoicing(chordDegree, count)
+      rhythm.scheduleNeural(scoreTime, duration, composition.phrase, chord, composition.motif)
       const padRest = chapter.kind === 2 && composition.phrase % 2 === 1
       if (!padRest) {
         chord.forEach((midi, index) => {
@@ -798,6 +800,7 @@ export function createSoundscape(
       time: scoreTime, randomState: random.getState(), composition: copyComposition(composition),
     }
     const boundary = checkpoint.time
+    rhythm.cancelNeural(boundary)
     for (const voice of voices) {
       const active = voice.events.find((event) => event.start < boundary && event.end > boundary)
       for (const param of [voice.envelope.gain, ...voice.colors.map((color) => color.param)]) {

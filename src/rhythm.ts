@@ -1,6 +1,6 @@
 import type { SoundSettings } from './audio'
 
-export const RHYTHM_DEFAULTS = { pulse: 0, tempo: .4, bounce: .35, binaural: 0, beatRate: .4 }
+export const RHYTHM_DEFAULTS = { pulse: 0, tempo: .4, bounce: .35, binaural: 0, neural: 0, beatRate: .4 }
 export const tempoToBpm = (value: number) => 48 + value * 60
 export const beatRateToHz = (value: number) => 2 + value * 10
 
@@ -24,9 +24,9 @@ function randomAt(seed: number, index: number) {
 }
 
 /**
- * A quiet metrical anchor with swung replies, and a separate dichotic sine
- * pair. Neither changes the floating score. Both enter before master gain and
- * protection; the sine pair bypasses all spatial effects and pitch modulation.
+ * A quiet metrical anchor with swung replies and two independent stereo sine
+ * pairs. All enter before master gain and protection. The headphone layers
+ * bypass spatial effects and pitch modulation to preserve their separation.
  */
 export function createRhythm(
   context: BaseAudioContext,
@@ -37,7 +37,7 @@ export function createRhythm(
   root: number,
 ) {
   const nodes: AudioNode[] = []
-  const sources: OscillatorNode[] = []
+  const sources: AudioScheduledSourceNode[] = []
   const keep = <T extends AudioNode>(node: T): T => { nodes.push(node); return node }
   const gain = (level: number) => {
     const node = keep(context.createGain()); node.gain.value = level; return node
@@ -62,18 +62,32 @@ export function createRhythm(
   const replies = Array.from({ length: 3 }, voice)
   const voices = [...anchors, ...replies]
 
+  function stereoPair(destination: AudioNode, center: number) {
+    const merger = keep(context.createChannelMerger(2))
+    merger.connect(destination)
+    return [-1, 1].map((sign, side) => {
+      const oscillator = keep(context.createOscillator())
+      oscillator.type = 'sine'
+      oscillator.frequency.value = center + sign * beatRateToHz(initial.beatRate) / 2
+      oscillator.connect(merger, 0, side)
+      oscillator.start(); sources.push(oscillator)
+      return oscillator.frequency
+    })
+  }
   const headphoneMix = gain(0)
-  const merger = keep(context.createChannelMerger(2))
-  merger.connect(headphoneMix).connect(binauralDestination)
+  headphoneMix.connect(binauralDestination)
   const carrier = frequency(root + 24)
-  const ears = [0, 1].map((side) => {
-    const oscillator = keep(context.createOscillator())
-    oscillator.type = 'sine'
-    oscillator.frequency.value = carrier + (side ? 1 : -1) * beatRateToHz(initial.beatRate) / 2
-    oscillator.connect(merger, 0, side)
-    oscillator.start(); sources.push(oscillator)
-    return oscillator
-  })
+  const ears = stereoPair(headphoneMix, carrier)
+
+  // Both ears follow one pitch lane. Their independent offsets can then glide
+  // to a new beat rate without touching the notes already on the audio clock.
+  const neuralMix = gain(0)
+  const swell = gain(0)
+  swell.connect(neuralMix).connect(binauralDestination)
+  const neuralEars = stereoPair(swell, 0)
+  const pitch = keep(context.createConstantSource())
+  for (const ear of neuralEars) pitch.connect(ear)
+  pitch.start(); sources.push(pitch)
 
   let settings = initial
   let nextTime = context.currentTime + .08
@@ -84,6 +98,39 @@ export function createRhythm(
   const horizon = () => offline
     ? (context as OfflineAudioContext).length / context.sampleRate + 1
     : context.currentTime + 30 * 60
+
+  // The score calls this once per phrase, including when muted. Keeping the
+  // pair in time lets a listener fade into the current note at any moment.
+  function scheduleNeural(time: number, duration: number, phrase: number, chord: number[], motif: number[]) {
+    const count = Math.round(duration / (9 - 4 * settings.movement))
+    const step = duration / count
+    const tones = chord.map((note) => {
+      while (note > 67) note -= 12
+      while (note < 52) note += 12
+      // Leave the steady headphone pair its own register on the tonic.
+      return note === root + 24 ? note - 12 : note
+    }).sort((a, b) => a - b)
+    // Echo the chapter's motif at a slower pace. Map its contour from tonic
+    // to fifth onto the current voicing, rotating the entrance each phrase.
+    const figure = motif.map((degree) => tones[Math.round(Math.min(1, degree / 4) * (tones.length - 1))])
+    const offset = Math.floor(randomAt(seed ^ 0x41e3, phrase) * figure.length)
+    for (let i = 0; i < count; i++) {
+      const start = time + i * step
+      const accent = i % figure.length === 0 ? 1 : .66 + randomAt(seed ^ 0x8567, phrase * 16 + i) * .24
+      pitch.offset.setValueAtTime(frequency(figure[(i + offset) % figure.length]), start)
+      swell.gain.setValueAtTime(0, start)
+      swell.gain.linearRampToValueAtTime(accent, start + step * .26)
+      swell.gain.linearRampToValueAtTime(accent * .76, start + step * .55)
+      swell.gain.linearRampToValueAtTime(0, start + step * .92)
+    }
+  }
+
+  // All envelopes end inside their own phrase. Cancelling the next phrase
+  // therefore preserves every endpoint of the currently audible swell.
+  function cancelNeural(boundary: number) {
+    pitch.offset.cancelScheduledValues(boundary)
+    swell.gain.cancelScheduledValues(boundary)
+  }
 
   function putHit(pool: PulseVoice[], time: number, length: number, midi: number, level: number, pan: number) {
     const slot = pool.find((v) => v.available <= time)
@@ -177,8 +224,13 @@ export function createRhythm(
     settings = next
     smooth(pulseMix.gain, next.pulse ** 1.25 * .85, .6)
     smooth(headphoneMix.gain, next.binaural ** 1.4 * .055, 1.5)
+    smooth(neuralMix.gain, (next.neural ?? 0) ** 1.25 * .055, 1.2)
     const difference = beatRateToHz(next.beatRate)
-    ears.forEach((ear, side) => smooth(ear.frequency, carrier + (side ? 1 : -1) * difference / 2, .6))
+    ears.forEach((ear, side) => {
+      const offset = (side ? 1 : -1) * difference / 2
+      smooth(ear, carrier + offset, .6)
+      smooth(neuralEars[side], offset, .6)
+    })
     if (next.tempo !== old.tempo || next.bounce !== old.bounce || (next.pulse === 0) !== (old.pulse === 0)) replan()
   }
 
@@ -186,7 +238,7 @@ export function createRhythm(
   schedule()
   const interval = offline ? undefined : setInterval(schedule, 20_000)
   return {
-    update,
+    update, scheduleNeural, cancelNeural,
     stop() {
       if (stopped) return
       stopped = true

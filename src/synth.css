@@ -73,7 +73,7 @@
 }
 
 .synth-note {
-  grid-column: span 2;
+  grid-column: auto;
   align-self: center;
   border-left: 1px solid var(--line);
   padding-left: var(--synth-gap);

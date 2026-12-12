@@ -10,7 +10,7 @@ import AtmosphereScene from './AtmosphereScene';
 import Mixer from './Mixer';
 import SynthPanel from './SynthPanel';
 import Waveform from './Waveform';
-import { atmospheres } from './presets';
+import { atmospheres, sceneImage } from './presets';
 import { generateVariation, SOUND_PRESETS } from './sound-presets';
 import type { SoundPresetId } from './sound-presets';
 import { loadCurrent, loadSaved, saveCurrent, savePlaces, SAVED_KEY } from './storage';
@@ -185,7 +185,7 @@ function App() {
   const preserveListeningSettings = (next: SoundSettings): SoundSettings => ({
     ...next, volume: settings.volume, rain: settings.rain,
     pulse: settings.pulse, tempo: settings.tempo, bounce: settings.bounce,
-    binaural: settings.binaural, beatRate: settings.beatRate,
+    binaural: settings.binaural, neural: settings.neural, beatRate: settings.beatRate,
   });
   const randomize = () => {
     const variation = generateVariation(identity.preset, newSeed());
@@ -364,7 +364,7 @@ function App() {
       {saved.length === 0 ? <div className="empty-shelf py-8 text-center"><BookmarkSimple size={32} className="mx-auto mb-4" weight="thin" /><p>No places saved yet.</p><button className="text-button mx-auto mt-4" onClick={openSave}><Plus size={15} />Save your first place</button></div>
         : <div className="saved-list">{saved.map(place => <div className="saved-place flex items-center gap-3" key={place.id}>
           <button disabled={busy} className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => { setHistory(old => [...old.slice(-7), current]); chooseAtmosphere(place.atmosphere, place.settings, place.id, place.identity); setDialog(null); setNotice(`“${place.name}” restored.`); }}>
-            <span className={`place-thumb thumb-${place.atmosphere}`} aria-hidden="true" />
+            <img className="place-thumb" src={sceneImage(place.atmosphere)} alt="" />
             <span className="min-w-0"><span className="block truncate text-sm">{place.name}</span><span className="place-detail">{SOUND_PRESETS.find(p => p.id === place.identity.preset)?.name} · {atmospheres[place.atmosphere].name}</span></span>
           </button>
           <button className="icon-button" onClick={() => removePlace(place)} aria-label={`Delete ${place.name}`}><Trash size={17} /></button>

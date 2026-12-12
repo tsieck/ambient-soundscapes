@@ -24,7 +24,8 @@ The following values are authored choices to audition, not quantities establishe
 | Pace | Changes the musical grid, leaving the long ambient phrases free | 48–108 BPM |
 | Bounce | Adds a little swing, syncopated answers, and alternating accents | Straight to restrained swing; avoid large random timing offsets |
 | Headphone beat | Adds separately routed left/right pure tones beneath the music | Off by default; quiet level |
-| Beat rate | Changes the difference between the headphone tones | Approximately 2–12 Hz; separate from BPM |
+| Neural beats | Adds a second stereo pair that swells through the current chord tones | Off by default, 45% on first toggle |
+| Beat rate | Changes the frequency difference within both stereo pairs | Approximately 2–12 Hz; separate from BPM |
 
 Use a repeating two- or four-bar pattern with a clear bass anchor. Let a higher pluck arrive on selected offbeats or anticipate a phrase ending. Preserve most of the pattern for several repetitions, then vary one accent, pitch, or rest. At low amounts, expose only the low pulse and an occasional reply. At higher amounts, bring in more of the existing pattern rather than generating an unrelated stream of notes.
 
@@ -36,7 +37,22 @@ For the headphone layer, place its center pitch on a tonic octave. Set left and 
 
 `src/rhythm.ts` uses six persistent, rounded pitched voices: three for metrical anchors and three for replies. It adds no percussion. Reply patterns last eight beats, with their character chosen again every sixteen beats from counter-based seeded randomness. Pace spans 48–108 BPM. Bounce both raises the replies and shifts their offbeat position from a half beat toward 0.66 of a beat; its zero setting leaves only the metrical anchor.
 
-The headphone carrier is `root + 24` MIDI notes, approximately 262–494 Hz for the engine's roots 36–47. The ear difference spans 2–12 Hz. Those musical choices supersede the initial exploratory 150–400 Hz carrier and 54–108 BPM suggestions. Both optional layers start silent. Pulse joins the shared music and reverb path, while the headphone pair bypasses spatial effects. Dedicated next-beat replanning keeps tempo and bounce changes independent of ambient phrase length. These are implementation decisions, not experimental claims about an ideal groove or binaural setting.
+The headphone carrier is `root + 24` MIDI notes, approximately 262–494 Hz for the engine's roots 36–47. The ear difference spans 2–12 Hz. Those musical choices supersede the initial exploratory 150–400 Hz carrier and 54–108 BPM suggestions. All optional layers start silent. Pulse joins the shared music and reverb path, while the headphone pair bypasses spatial effects. Dedicated next-beat replanning keeps tempo and bounce changes independent of ambient phrase length. These are implementation decisions, not experimental claims about an ideal groove or binaural setting.
+
+## Generative binaural accompaniment
+
+Neural beats uses a second pair with an independent level. For each phrase,
+the score passes its actual chord voicing and current chapter motif to the
+rhythm engine. The motif selects notes from the chord folded into a compact
+register. The variation seed shapes accents and the starting position without
+consuming a draw from the ambient score. Each swell fades completely before
+the next pitch change. The Movement setting spaces swells about 5–9 seconds
+apart, with a whole number of swells per phrase.
+
+A shared pitch signal moves both oscillators together. Beat rate supplies equal
+and opposite offsets, so changing it leaves the midpoint in tune. A separate
+gain fades the accompaniment in or out over 1.2 seconds without restarting
+the phrase. Like the steady pair, it goes directly to the protected master mix.
 
 ## Fit with the current engine
 

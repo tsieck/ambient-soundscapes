@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
+import type { AtmosphereId } from './audio';
+import { atmosphereIds, sceneImage } from './presets';
 import './scene.css';
 
 export interface AtmosphereSceneProps {
-  atmosphere: 'city' | 'afternoon';
+  atmosphere: AtmosphereId;
   rain: number;
   movement: number;
   playing: boolean;
@@ -58,17 +60,26 @@ function Weather({ atmosphere, rain, movement, playing }: Omit<AtmosphereScenePr
       if (animate && lastFrame) elapsed += Math.min((time - lastFrame) / 1000, 0.08) * (0.18 + settings.current.movement * 0.82);
       lastFrame = time;
       context.clearRect(0, 0, width, height);
-      const isCity = settings.current.atmosphere === 'city';
+      const scene = settings.current.atmosphere;
+      const rainOnly = scene === 'city' || scene === 'coast';
       const wetness = Math.max(0, Math.min(1, settings.current.rain));
-      const count = isCity ? Math.round(wetness * particles.length) : Math.round(18 + wetness * 48);
+      const count = rainOnly ? Math.round(wetness * particles.length)
+        : scene === 'snow' ? Math.round(32 + wetness * 93) : Math.round(18 + wetness * 48);
 
       for (let index = 0; index < count; index++) {
         const particle = particles[index];
-        if (isCity || index >= 25) {
+        if (scene === 'snow') {
+          const y = ((particle.y + elapsed * .036 * particle.speed) % 1) * height;
+          const sway = Math.sin(elapsed * .34 + particle.phase) * 18;
+          context.fillStyle = 'rgba(220, 238, 255, .38)';
+          context.beginPath();
+          context.arc(particle.x * width + sway, y, particle.size * 1.35, 0, Math.PI * 2);
+          context.fill();
+        } else if (rainOnly || index >= 25) {
           const y = ((particle.y + elapsed * 0.22 * particle.speed) % 1) * (height + 40) - 20;
           const x = ((particle.x - elapsed * 0.01 * particle.speed) % 1 + 1) % 1 * width;
           const length = 9 + particle.size * 16;
-          context.strokeStyle = isCity ? `rgba(190, 212, 194, ${0.035 + particle.size * 0.035})` : `rgba(224, 216, 181, ${wetness * 0.055})`;
+          context.strokeStyle = rainOnly ? `rgba(190, 212, 194, ${0.035 + particle.size * 0.035})` : `rgba(224, 216, 181, ${wetness * 0.055})`;
           context.lineWidth = particle.size > 1 ? 0.8 : 0.5;
           context.beginPath();
           context.moveTo(x, y);
@@ -123,11 +134,11 @@ function Weather({ atmosphere, rain, movement, playing }: Omit<AtmosphereScenePr
 
 export default function AtmosphereScene(props: AtmosphereSceneProps) {
   const style = { '--scene-darkness': Math.max(0, Math.min(1, props.darkness)) * 0.14 } as CSSProperties;
-  const base = import.meta.env.BASE_URL;
   return (
     <div className="atmosphere-scene" data-atmosphere={props.atmosphere} style={style} aria-hidden="true">
-      <img className="scene-photo scene-photo--city" src={base + 'backgrounds/rainy-city.jpg'} alt="" decoding="async" fetchPriority={props.atmosphere === 'city' ? 'high' : 'low'} />
-      <img className="scene-photo scene-photo--afternoon" src={base + 'backgrounds/faded-afternoon.jpg'} alt="" decoding="async" fetchPriority={props.atmosphere === 'afternoon' ? 'high' : 'low'} />
+      {atmosphereIds.map(id => <img key={id} className={`scene-photo scene-photo--${id}`}
+        src={sceneImage(id)} alt="" decoding="async" data-current={props.atmosphere === id}
+        fetchPriority={props.atmosphere === id ? 'high' : 'low'} />)}
       <div className="scene-darkness" />
       <Weather {...props} />
     </div>

@@ -1,9 +1,10 @@
+import { useRef } from 'react';
 import type { CSSProperties } from 'react';
 import {
-  ArrowCounterClockwise, CaretDown, CloudRain, Moon, SlidersHorizontal, Sun, Wind,
+  ArrowCounterClockwise, CaretDown, CloudRain, Headphones, Moon, SlidersHorizontal, Sun, Wind,
   WaveSine, Pulse, WaveSawtooth,
 } from '@phosphor-icons/react';
-import { atmospheres, soundControls } from './presets';
+import { atmosphereIds, atmospheres, sceneImage, soundControls } from './presets';
 import type { AtmosphereId, SoundSettings } from './audio';
 
 const icons = { warmth: Sun, darkness: Moon, movement: Wind, rain: CloudRain };
@@ -26,6 +27,12 @@ interface MixerProps {
 }
 
 export default function Mixer({ settings, atmosphere, busy, studioOpen, onChange, onScene, onRhythm, onReset, onToggle }: MixerProps) {
+  const lastLevel = useRef(.45);
+  const neuralOn = settings.neural > 0;
+  const toggleNeural = () => {
+    if (neuralOn) lastLevel.current = settings.neural;
+    onChange('neural', neuralOn ? 0 : lastLevel.current);
+  };
   const rhythm = settings.pulse === 0 ? 'floating' : settings.bounce > .35 ? 'bounce' : 'pulse';
   return <section className="mixer" aria-label="Shape your atmosphere">
     <div className="sliders">
@@ -45,10 +52,10 @@ export default function Mixer({ settings, atmosphere, busy, studioOpen, onChange
     </div>
     <div className="mixer-actions">
       <div className="scenes" role="group" aria-label="Landscape">
-        {(Object.keys(atmospheres) as AtmosphereId[]).map(id =>
+        {atmosphereIds.map(id =>
           <button key={id} aria-pressed={id === atmosphere} onClick={() => onScene(id)} disabled={busy}>
-            <span className={`place-thumb thumb-${id}`} />
-            {atmospheres[id].name}
+            <img className="place-thumb" src={sceneImage(id)} alt="" />
+            <span className="scene-name">{atmospheres[id].name}</span>
           </button>)}
       </div>
       <div className="rhythm" role="group" aria-label="Rhythm">
@@ -58,8 +65,12 @@ export default function Mixer({ settings, atmosphere, busy, studioOpen, onChange
           </button>)}
       </div>
       <div className="mixer-tools">
-        <button className="text-button" disabled={busy} onClick={onReset} title="Restore this preset’s sound settings">
-          <ArrowCounterClockwise size={16} />Reset
+        <button className="icon-button" aria-label="Reset" disabled={busy} onClick={onReset} title="Reset sound settings">
+          <ArrowCounterClockwise size={18} />
+        </button>
+        <button className="pill neural-toggle" aria-pressed={neuralOn} onClick={toggleNeural}
+          title="Soft binaural swells for stereo headphones. Adjust level and beat rate in Synth.">
+          <Headphones size={18} weight={neuralOn ? 'fill' : 'regular'} />Neural beats
         </button>
         <button className="pill" id="synth-toggle" onClick={onToggle} aria-expanded={studioOpen}
           aria-label={studioOpen ? 'Close the synth' : 'Open the synth'} aria-controls="synth-panel">

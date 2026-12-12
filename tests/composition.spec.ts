@@ -5,7 +5,7 @@ const defaults: SoundSettings = {
   warmth: .6, darkness: .5, movement: .35, rain: 0, volume: .7,
   space: .65, density: .65, drift: .35, tension: .35,
   bedLevel: .55, padLevel: .75, detailLevel: .5, textureLevel: .3,
-  pulse: 0, tempo: .4, bounce: .35, binaural: 0, beatRate: .4,
+  pulse: 0, tempo: .4, bounce: .35, binaural: 0, neural: 0, beatRate: .4,
 }
 
 test.beforeEach(async ({ page }) => {

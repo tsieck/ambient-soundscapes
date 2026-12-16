@@ -121,6 +121,17 @@ nav { gap: clamp(20px, 2.2vw, 40px); }
   margin: clamp(20px, 3dvh, 44px) 0 12px;
 }
 .preset-title .icon-button { width: 46px; height: 46px; }
+.tide-tools, .arrangement-switch { display: flex; align-items: center; }
+.tide-tools { gap: clamp(6px, 2vw, 18px); flex-wrap: wrap; justify-content: center; }
+.arrangement-switch {
+  border: 1px solid #edf4ff38;
+  background: #080e254d;
+  border-radius: 24px;
+  padding: 3px;
+}
+.arrangement-switch button { padding: 0 clamp(10px, 2vw, 18px); font-size: 14px; min-height: 32px; border-radius: 20px; }
+.arrangement-switch button:hover { background: #fff1; }
+.arrangement-switch button[aria-pressed=true] { background: var(--cream); color: #201a34; }
 h1 {
   font-family: var(--serif);
   font-weight: 340;

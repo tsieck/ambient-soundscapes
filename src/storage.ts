@@ -27,6 +27,9 @@ function readCurrent(v: unknown): CurrentPlace | null {
       || typeof sound.seed !== 'number' || !Number.isInteger(sound.seed)
       || sound.seed < 0 || sound.seed > 0xffffffff) return null;
     identity = { preset: sound.preset, seed: sound.seed } as SoundIdentity;
+    // Previously saved Tide performances used bowed details. Keep their sound
+    // and leave the shared synth and rhythm settings exactly as they were.
+    if (identity.preset === 'tide') identity.arrangement = sound.arrangement === 'duet' ? 'duet' : 'original';
   }
   const defaults = SOUND_PRESETS.find(p => p.id === identity.preset)!.settings;
   const settings = Object.fromEntries([...basicKeys, ...advancedKeys, ...rhythmKeys].map(key => [key, values[key] ?? defaults[key]])) as unknown as SoundSettings;

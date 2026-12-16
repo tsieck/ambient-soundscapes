@@ -1,6 +1,7 @@
 import type { SoundIdentity, SoundPresetId } from './sound-presets'
 import { createRhythm, RHYTHM_DEFAULTS } from './rhythm'
 import { createRoomImpulse } from './room'
+import { createDuet, type DuetVoice } from './duet'
 export type { SoundIdentity, SoundPresetId } from './sound-presets'
 
 export type AtmosphereId = 'city' | 'afternoon' | 'coast' | 'snow' | 'desert'
@@ -29,6 +30,7 @@ export interface SoundSettings {
 
 export interface Soundscape {
   update(settings: SoundSettings): void
+  setDuet(enabled: boolean): void
   setAtmosphere(id: AtmosphereId): void
   stop(): void
 }
@@ -193,6 +195,7 @@ function normalizeIdentity(id: AtmosphereId, identity?: SoundIdentity): SoundIde
   return {
     preset: Object.hasOwn(PALETTES, identity.preset) ? identity.preset : 'velvet',
     seed: Number.isFinite(identity.seed) ? identity.seed >>> 0 : 0,
+    ...(identity.preset === 'tide' && { arrangement: identity.arrangement ?? 'duet' }),
   }
 }
 
@@ -202,6 +205,7 @@ interface NoteEvent { midi: number; start: number; end: number; curves: Automati
 type Layer = 'bed' | 'pad' | 'detail' | 'texture'
 interface Voice {
   layer: Layer
+  duet?: DuetVoice
   tuning: { param: AudioParam; ratio: number }[]
   envelope: GainNode
   pan: StereoPannerNode
@@ -269,6 +273,7 @@ export function createSoundscape(
   requestedIdentity?: SoundIdentity,
 ): Soundscape {
   const identity = normalizeIdentity(id, requestedIdentity)
+  let duetEnabled = identity.arrangement === 'duet'
   let environment = id
   const palette = PALETTES[identity.preset]
   const presetIndex = Object.keys(PALETTES).indexOf(identity.preset)
@@ -504,11 +509,16 @@ export function createSoundscape(
     return voice
   }
 
-  // The count remains 17 pitched voices; architecture and articulation provide
-  // the added character. Noise clouds use shared sources and filter banks.
+  // Both Tide arrangements follow the same notes, even while one is muted.
+  // Switching only moves the mix. Other presets allocate no extra nodes.
+  const duet = identity.preset === 'tide'
+    ? createDuet({ context, keep, gain, start, music, roomInput, drift: slowDrift, startedAt })
+    : undefined
+  if (duet) duet.pulse.connect(pulseBus.gain)
   const beds = Array.from({ length: 4 }, () => makeVoice('bed'))
   const pads = Array.from({ length: 8 }, () => makeVoice('pad'))
   const details = Array.from({ length: 5 }, () => makeVoice('detail'))
+  if (duet) for (const detail of details) detail.duet = duet.voice()
   const textures = Array.from({ length: 3 }, () => makeVoice('texture'))
   const voices = [...beds, ...pads, ...details, ...textures]
 
@@ -525,7 +535,7 @@ export function createSoundscape(
   const scaleNote = (step: number) => root + scale[((step % 7) + 7) % 7] + Math.floor(step / 7) * 12
   const frequency = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
 
-  function putNote(pool: Voice[], midi: number, time: number, length: number, amplitude: number, spectral = 1, position?: number) {
+  function putNote(pool: Voice[], midi: number, time: number, length: number, amplitude: number, spectral = 1, strand?: MelodicStrand) {
     const voice = pool.find((candidate) => candidate.available <= time + .001)
     if (!voice) return
     const keyed = voice.layer === 'detail'
@@ -552,7 +562,11 @@ export function createSoundscape(
     for (const tuning of voice.tuning) tuning.param.setValueAtTime(fundamental * tuning.ratio, time)
     const spread = voice.layer === 'bed' ? .12 : texture ? .8 : keyed ? .6 : .45
     const randomPan = (random() * 2 - 1) * spread
-    voice.pan.pan.setValueAtTime(position ?? randomPan, time)
+    voice.pan.pan.setValueAtTime(strand?.figurePan ?? randomPan, time)
+    if (voice.duet && strand) curves.push(...voice.duet.articulate({
+      time, length, frequency: fundamental, amplitude, spectral, pan: strand.figurePan,
+      answering: strand === composition.strands[1], last: strand.position === strand.count - 1,
+    }))
     for (const color of voice.colors) {
       if (color.kind === 'strike') {
         const peak = color.amount * Math.min(1.15, spectral)
@@ -700,7 +714,7 @@ export function createSoundscape(
         }
         const amplitude = strand.figureLevel * (strand.position === 0 ? 1 : .72 + random() * .2)
         putNote(details, midi, strand.next, palette.noteLength * (.82 + random() * .32),
-          amplitude, strand.figureSpectral, strand.figurePan)
+          amplitude, strand.figureSpectral, strand)
         strand.lastMidi = midi
       }
       strand.position++
@@ -714,6 +728,7 @@ export function createSoundscape(
   }
 
   function scheduleTo(target: number) {
+    duet?.schedulePulse(target)
     while (scoreTime < target) {
       const checkpoint: ScoreCheckpoint = { time: scoreTime, randomState: random.getState(), composition: copyComposition(composition) }
       if (composition.chapter.remaining <= 0) nextChapter()
@@ -803,7 +818,7 @@ export function createSoundscape(
     rhythm.cancelNeural(boundary)
     for (const voice of voices) {
       const active = voice.events.find((event) => event.start < boundary && event.end > boundary)
-      for (const param of [voice.envelope.gain, ...voice.colors.map((color) => color.param)]) {
+      for (const param of [voice.envelope.gain, ...voice.colors.map((color) => color.param), ...(voice.duet?.parameters ?? [])]) {
         holdCurve(param, active?.curves.find((curve) => curve.param === param), boundary)
       }
       for (const tuning of voice.tuning) tuning.param.cancelScheduledValues(boundary)
@@ -844,8 +859,17 @@ export function createSoundscape(
     change(filterMovement.gain, 20 + value.movement * 330); change(panMovement.gain, value.movement * .12)
     change(slowDrift.gain, .25 + value.drift * 6); change(tapeWow.gain, value.drift ** 1.5 * palette.wow * 4)
     for (const depth of timbreDepths) change(depth.node.gain, depth.maximum * (.3 + value.movement * .7))
-    change(layerBus.bed.gain, value.bedLevel); change(layerBus.pad.gain, value.padLevel)
-    change(layerBus.detail.gain, value.detailLevel); change(layerBus.texture.gain, value.textureLevel)
+    const playingDuet = duet && duetEnabled
+    change(layerBus.bed.gain, value.bedLevel)
+    change(layerBus.pad.gain, value.padLevel * (playingDuet ? .94 : 1))
+    change(layerBus.detail.gain, value.detailLevel * (playingDuet ? .12 : 1))
+    change(layerBus.texture.gain, value.textureLevel * (playingDuet ? .76 : 1))
+    if (duet) {
+      const foreground = playingDuet ? 2.65 * Math.sqrt(value.detailLevel) : 0
+      change(duet.close.gain, foreground)
+      change(duet.distant.gain, foreground)
+      change(duet.pulse.gain, playingDuet ? 1 : 0)
+    }
     change(rainLevel.gain, value.rain ** 1.2 * (environment === 'city' ? .56 : .48))
     const level = value.volume ** 1.5 * .9
     if (initial) {
@@ -860,6 +884,11 @@ export function createSoundscape(
   if (!offline) refill = setInterval(() => { if (!stopped) scheduleTo(horizon()) }, 20_000)
   return {
     update(next) { if (!stopped) apply(next) },
+    setDuet(enabled) {
+      if (!duet || stopped || duetEnabled === enabled) return
+      duetEnabled = enabled
+      apply(value)
+    },
     setAtmosphere(next) { if (!stopped) { environment = next; apply(value) } },
     stop() {
       if (stopped) return
@@ -896,8 +925,6 @@ export class AmbientEngine {
   private disposed = false
   private operation = 0
   private cancelPause: (() => void) | null = null
-
-  constructor() {}
 
   private ensureContext() {
     if (this.disposed) throw new Error('This sound engine has been disposed.')
@@ -956,6 +983,7 @@ export class AmbientEngine {
     const key = this.desiredKey()
     const incoming = this.scenes.at(-1)
     if (incoming?.key === key) {
+      incoming.sound.setDuet(this.identity.arrangement === 'duet')
       incoming.sound.setAtmosphere(this.selected)
       incoming.sound.update(this.settings)
       return

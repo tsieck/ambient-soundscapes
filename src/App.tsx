@@ -53,6 +53,8 @@ function Dialog({ title, onClose, children, wide = false }: { title: string; onC
 function App() {
   const [current, setCurrent] = useState(loadCurrent);
   const { atmosphere, identity } = current;
+  const isTide = identity.preset === 'tide';
+  const duet = isTide && identity.arrangement !== 'original';
   const soundPreset = SOUND_PRESETS.find(p => p.id === identity.preset) ?? SOUND_PRESETS[0];
   const settings = useMemo(() => ({ ...soundPreset.settings, ...current.settings }), [soundPreset, current.settings]);
   const [saved, setSaved] = useState(loadSaved);
@@ -179,8 +181,18 @@ function App() {
   };
   const chooseSound = (id: SoundPresetId) => {
     const selected = SOUND_PRESETS.find(p => p.id === id)!;
-    applySound({ preset: id, seed: newSeed() }, preserveListeningSettings(selected.settings));
+    const sound: SoundIdentity = { preset: id, seed: newSeed() };
+    if (id === 'tide') sound.arrangement = 'duet';
+    applySound(sound, preserveListeningSettings(selected.settings));
     setDialog(null);
+  };
+  const chooseArrangement = (arrangement: 'original' | 'duet') => {
+    if (!isTide || identity.arrangement === arrangement) return;
+    const sound = { ...identity, arrangement };
+    setCurrent({ ...current, identity: sound });
+    if (playing) engineRef.current?.setSound(sound, settings);
+    setSavedId(null);
+    setNotice('');
   };
   const preserveListeningSettings = (next: SoundSettings): SoundSettings => ({
     ...next, volume: settings.volume, rain: settings.rain,
@@ -189,7 +201,7 @@ function App() {
   });
   const randomize = () => {
     const variation = generateVariation(identity.preset, newSeed());
-    applySound(variation.identity, preserveListeningSettings(variation.settings));
+    applySound({ ...identity, seed: variation.identity.seed }, preserveListeningSettings(variation.settings));
     setNotice(`A new variation of ${soundPreset.name.toLowerCase()}.`);
   };
   const chooseRhythm = (mode: 'floating' | 'pulse' | 'bounce') => {
@@ -293,10 +305,16 @@ function App() {
         </button>
       </main> : <>
         <main className="player">
-          <button className="pill preset-opener" aria-label="Choose sound preset" aria-haspopup="dialog"
-            disabled={busy} onClick={() => setDialog('sounds')}>
-            <SquaresFour size={16} />{SOUND_PRESETS.length} PRESETS<CaretDown size={13} />
-          </button>
+          <div className={isTide ? 'tide-tools' : 'contents'}>
+            <button className="pill preset-opener" aria-label="Choose sound preset" aria-haspopup="dialog"
+              disabled={busy} onClick={() => setDialog('sounds')}>
+              <SquaresFour size={16} />{SOUND_PRESETS.length} PRESETS<CaretDown size={13} />
+            </button>
+            {isTide && <div className="arrangement-switch" role="group" aria-label="Distant tide arrangement">
+              <button aria-pressed={!duet} disabled={busy} onClick={() => chooseArrangement('original')}>Original</button>
+              <button aria-pressed={duet} disabled={busy} onClick={() => chooseArrangement('duet')}>Duet</button>
+            </div>}
+          </div>
           <div className="preset-title">
             <button className="icon-button" aria-label="Previous preset" title="Previous preset" disabled={busy} onClick={() => stepPreset(-1)}>
               <CaretLeft size={26} weight="light" />
@@ -306,7 +324,11 @@ function App() {
               <CaretRight size={26} weight="light" />
             </button>
           </div>
-          <p className="description" aria-live="polite"><span className="sr-only">{soundPreset.name}. </span>{soundPreset.description}</p>
+          <p className="description" aria-live="polite"><span className="sr-only">{soundPreset.name}. </span>
+            {isTide && !duet ? 'Long harmonic swells through soft, shifting air.'
+              : duet && settings.pulse > 0 ? 'Soft keys and a distant voice over a rising and falling pulse.'
+              : soundPreset.description}
+          </p>
           <div className="transport">
             <Waveform engine={engineRef.current} playing={playing} seed={identity.seed} />
             <button className="play" disabled={busy} aria-label={playLabel} title={playLabel + ' (Space)'} onClick={togglePlayback}>
@@ -365,7 +387,11 @@ function App() {
         : <div className="saved-list">{saved.map(place => <div className="saved-place flex items-center gap-3" key={place.id}>
           <button disabled={busy} className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => { setHistory(old => [...old.slice(-7), current]); chooseAtmosphere(place.atmosphere, place.settings, place.id, place.identity); setDialog(null); setNotice(`“${place.name}” restored.`); }}>
             <img className="place-thumb" src={sceneImage(place.atmosphere)} alt="" />
-            <span className="min-w-0"><span className="block truncate text-sm">{place.name}</span><span className="place-detail">{SOUND_PRESETS.find(p => p.id === place.identity.preset)?.name} · {atmospheres[place.atmosphere].name}</span></span>
+            <span className="min-w-0"><span className="block truncate text-sm">{place.name}</span><span className="place-detail">
+              {SOUND_PRESETS.find(p => p.id === place.identity.preset)?.name}
+              {place.identity.preset === 'tide' && (place.identity.arrangement === 'original' ? ' · Original' : ' · Duet')}
+              {' · '}{atmospheres[place.atmosphere].name}
+            </span></span>
           </button>
           <button className="icon-button" onClick={() => removePlace(place)} aria-label={`Delete ${place.name}`}><Trash size={17} /></button>
         </div>)}</div>}

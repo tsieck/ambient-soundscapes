@@ -10,6 +10,7 @@ export type SoundPresetId =
 export interface SoundIdentity {
   preset: SoundPresetId;
   seed: number;
+  arrangement?: 'duet' | 'original';
 }
 
 export interface SoundPreset {
@@ -64,7 +65,7 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'tide', name: 'Distant tide',
-    description: 'Long harmonic swells through soft, shifting air.',
+    description: 'Soft keys, answered by a distant voice.',
     settings: { ...RHYTHM_DEFAULTS, warmth: .51, darkness: .58, movement: .68, rain: .39, volume: .5, space: .76, density: .47, drift: .48, tension: .25,
       bedLevel: .46, padLevel: .74, detailLevel: .18, textureLevel: .56 },
   },

@@ -62,6 +62,97 @@ async function chooseSound(page: Page, name: string) {
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }
 
+test('Distant tide starts in Duet and switches in place without enabling extra layers', async ({ page }) => {
+  await observeAudio(page);
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const sources = () => page.evaluate(() => (window as unknown as AudioProbe).__sourceStarts);
+  await expect(button('Duet')).toHaveCount(0);
+  await chooseSound(page, 'Distant tide');
+  await expect(button('Duet')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Floating')).toHaveAttribute('aria-pressed', 'true');
+  const fresh = await currentPlace(page);
+  expect(fresh.identity).toMatchObject({ preset: 'tide', arrangement: 'duet' });
+  expect(fresh.settings).toMatchObject({ pulse: 0, neural: 0, binaural: 0 });
+  await button('Play soundscape').click();
+  await expect.poll(() => outputLevel(page)).toBeGreaterThan(.001);
+  const starts = await sources();
+  await button('Original').click();
+  await expect.poll(() => currentPlace(page)).toEqual({
+    ...fresh, identity: { ...fresh.identity, arrangement: 'original' },
+  });
+  await button('Pulse').click();
+  await button('Duet').click();
+  expect((await currentPlace(page)).settings).toEqual({ ...fresh.settings, pulse: .5, bounce: 0 });
+  await button('Floating').click();
+  await button('Original').click();
+  await button('Duet').click();
+  expect((await currentPlace(page)).settings).toEqual({ ...fresh.settings, bounce: 0 });
+  expect(await sources()).toBe(starts);
+  await expect.poll(() => outputLevel(page)).toBeGreaterThan(.001);
+  await button('Pause soundscape').click();
+  await expect(button('Play soundscape')).toBeEnabled();
+  await button('Next preset').click();
+  await expect(button('Duet')).toHaveCount(0);
+  expect((await currentPlace(page)).identity).not.toHaveProperty('arrangement');
+  await button('Previous preset').click();
+  await expect(button('Duet')).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 320, height: 680 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('legacy Tide saves stay Original and both arrangements round-trip with the same seed', async ({ page }) => {
+  await observeAudio(page);
+  await page.goto('/');
+  const legacy = { atmosphere: 'coast', identity: { preset: 'tide', seed: 4217 },
+    settings: { ...SOUND_PRESETS.find(p => p.id === 'tide')!.settings, rain: .11, volume: .34 } };
+  await page.evaluate(place => {
+    localStorage.setItem('stillroom.current.v1', JSON.stringify(place));
+    localStorage.setItem('stillroom.saved.v1', JSON.stringify([{ ...place, name: 'Old tide', id: 'legacy' }]));
+  }, legacy);
+  await page.reload();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const restore = async (name: string) => {
+    await button('Saved places').click();
+    await page.getByRole('dialog').getByRole('button', { name: new RegExp('^' + name) }).click();
+  };
+  await expect(button('Original')).toHaveAttribute('aria-pressed', 'true');
+  const original = { ...legacy, identity: { ...legacy.identity, arrangement: 'original' } };
+  await expect.poll(() => currentPlace(page)).toEqual(original);
+  await button('New variation').click();
+  await expect(button('Original')).toHaveAttribute('aria-pressed', 'true');
+  await button('Previous variation').click();
+  expect(await currentPlace(page)).toEqual(original);
+  await button('Duet').click();
+  await button('Save this place').click();
+  await page.getByLabel('Name your place').fill('New tide');
+  await button('Save place').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.reload();
+  await expect(button('Duet')).toHaveAttribute('aria-pressed', 'true');
+  const duet = { ...legacy, identity: { ...legacy.identity, arrangement: 'duet' } };
+  expect(await currentPlace(page)).toEqual(duet);
+  await button('Play soundscape').click();
+  await expect.poll(() => outputLevel(page)).toBeGreaterThan(.001);
+  const sources = () => page.evaluate(() => (window as unknown as AudioProbe).__sourceStarts);
+  const starts = await sources();
+  await restore('Old tide');
+  await expect(button('Original')).toHaveAttribute('aria-pressed', 'true');
+  expect(await currentPlace(page)).toEqual(original);
+  await button('Neural beats').click();
+  await button('Duet').click();
+  await button('Northern lights').click();
+  expect(await currentPlace(page)).toEqual({ ...duet, atmosphere: 'snow', settings: { ...duet.settings, neural: .45 } });
+  await button('Neural beats').click();
+  await button('Original').click();
+  await restore('New tide');
+  await expect(button('Duet')).toHaveAttribute('aria-pressed', 'true');
+  expect(await currentPlace(page)).toEqual(duet);
+  expect(await sources()).toBe(starts);
+  await button('Pause soundscape').click();
+  await expect(button('Play soundscape')).toBeEnabled();
+});
+
 test('starts silently, plays real audio, mutes, restores volume, and suspends on pause', async ({ page }) => {
   await observeAudio(page);
   await page.goto('/');

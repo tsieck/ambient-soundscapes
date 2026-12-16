@@ -40,8 +40,13 @@ and keeps the deeper controls within reach.
 **Open horizon** emphasizes spacious harmony. For a more buoyant combination,
 try **Tape afternoon → Bounce**.
 
-For long swells, start with **Distant tide** or its deeper, quieter relative,
-**Midnight sea**. **Neon skyline** pairs expressive brass with distant glass
+**Distant tide** starts in **Duet**, where soft keys trade phrases with a
+synthesized voice. Choose **Original** for long bowed swells. You can switch
+mid-phrase without restarting the music. Try **Pulse** in Duet to hear a
+gentle beat rise and recede over the course of the performance.
+
+**Midnight sea** offers a deeper, quieter take on long swells.
+**Neon skyline** pairs expressive brass with distant glass
 notes for a darker cinematic atmosphere; **Last light** brings that brass into
 warmer harmony with soft electric keys.
 
@@ -76,7 +81,7 @@ describes the authored starting points; your settings can take them elsewhere.
 | **Slow bloom** | Bowed pads and bowed detail | Dense, warm chord layers with gradual attacks and more internal motion. |
 | **Open horizon** | Organ pads and soft plucks | Open intervals, restrained harmonic tension, and plenty of space around sustained tones. |
 | **Ember glow** | Subtractive pads and rounded plucks | Low, resonant warmth with slow motion and a strong foundation. |
-| **Distant tide** | Bowed pads and bowed detail | Long harmonic swells, an active texture layer, and wandering tone. |
+| **Distant tide** | Bowed pads with two arrangements | Duet pairs soft keys with a voice-like reply. Original keeps the bowed details. |
 | **Morning mist** | Organ pads and bowed detail | Sparse pitched material within a prominent, diffuse texture layer. |
 | **Pale aurora** | FM pads and FM detail | Cool upper tones, richer harmonic color, and an active, spacious mix. |
 | **Neon skyline** | Expressive synth brass and FM bells | Deep bass, broad brass swells, distant glass notes, and darker harmonic color. |
@@ -192,7 +197,10 @@ Pause fades the sound down, releases the performance, and suspends the audio
 context. Listening again starts the recipe from its opening. A saved place
 likewise stores the recipe, rather than a recording or a position on a timeline.
 
-**Saved places** retain the preset, seed, complete settings, and landscape in
+**Saved places** remember the Distant tide arrangement. Places saved before
+Duet keep the Original sound. New variations keep the selected arrangement.
+
+Saved places retain the preset, seed, complete settings, and landscape in
 this browser. You can name and delete them, with room for 50 places. The current
 configuration is also remembered between visits. Saves from the earlier
 two-atmosphere prototype are validated and migrated; missing newer controls
@@ -231,6 +239,12 @@ and convolution. Seventeen pitched ambient voice slots are reused: four for
 foundation, eight for chords, and five for details. Three resonant-noise voices
 form the texture pool. The pulse has six reusable voices. Each headphone layer
 uses two separately routed sine oscillators.
+
+On Distant tide, each detail slot also drives a [soft key and a synthesized
+vowel](src/duet.ts). Both arrangements follow the same seeded notes and rests.
+The switch blends their levels, leaving the ongoing reverb tail intact.
+Duet shapes the level of Pulse and Bounce over elapsed playback time. Both
+headphone layers remain independent of that change.
 
 Subtractive, expressive brass, organ-like, bowed-envelope, soft-key, electric-key,
 and two-operator FM architectures give the presets different articulation and
